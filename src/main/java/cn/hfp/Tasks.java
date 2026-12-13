@@ -2,6 +2,7 @@ package cn.hfp;
 
 import static cn.hfp.Studio.*;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.*;
 import java.util.*;
@@ -16,7 +17,7 @@ record Design(
     String roomId,
     String skuId,
     String roomImageId,
-    Placement placement,
+    JsonNode placement,
     String provider,
     String requestKey) {}
 
@@ -91,7 +92,7 @@ public class Tasks {
     check(
         List.of("SUCCEEDED", "APPROVED", "REJECTED", "FAILED", "PENDING").contains(r.get("status")),
         "任务状态不支持重试");
-    var p = json.readValue((String) r.get("placement_json"), Placement.class);
+    var p = json.readTree((String) r.get("placement_json"));
     return submit(
         user,
         new Design(
@@ -126,11 +127,11 @@ public class Tasks {
             && d.roomImageId() != null
             && d.roomImageId().equals(r.get("photo")),
         "房间底图已变化，请刷新");
-    var sku = store.one("select * from product where id=? and tenant=?", d.skuId(), tenant);
-    var p = d.placement();
-    check(p != null, "请先放置家具");
+    var p = Scene.read(json, d.placement(), d.skuId(), null);
     var photo = GraphicsEngine.decode(store.bytes(tenant, d.roomImageId()));
     p.validate(photo.getWidth(), photo.getHeight());
+    p = p.snapshot(store, tenant);
+    var selected = p.layers().get(p.selected());
     var engine = store.engines().find(d.provider());
     if (!draft) {
       check(p.strokes().isEmpty() == d.provider().equals("local"), "AI 修复需要涂抹旧家具，本地合成请先清空蒙版");
@@ -167,8 +168,8 @@ values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             tenant,
             d.projectId(),
             d.roomId(),
-            d.skuId(),
-            sku.get("revision"),
+            selected.skuId(),
+            selected.skuVersion(),
             d.roomImageId(),
             json.writeValueAsString(p),
             engine.id(),
@@ -279,15 +280,23 @@ class Worker {
     long start = System.currentTimeMillis();
     boolean ai = !provider.equals("local");
     try {
-      var p = json.readValue((String) job.get("placement_json"), Placement.class);
+      var p =
+          Scene.read(
+              json,
+              json.readTree((String) job.get("placement_json")),
+              (String) job.get("sku_id"),
+              (Integer) job.get("sku_version"));
       var room = GraphicsEngine.decode(store.bytes(tenant, (String) job.get("photo")));
-      var sku =
-          store.one(
-              "select image from product where id=? and revision=? and tenant=?",
-              job.get("sku_id"),
-              job.get("sku_version"),
-              tenant);
-      var product = GraphicsEngine.decode(store.bytes(tenant, (String) sku.get("image")));
+      var images = new ArrayList<String>();
+      for (var layer : p.layers()) {
+        var sku =
+            store.one(
+                "select image from product where id=? and revision=? and tenant=?",
+                layer.skuId(),
+                layer.skuVersion(),
+                tenant);
+        images.add((String) sku.get("image"));
+      }
       if (ai) {
         var mask = GraphicsEngine.mask(room.getWidth(), room.getHeight(), p);
         byte[] edited =
@@ -300,7 +309,11 @@ class Worker {
                     GraphicsEngine.png(mask));
         GraphicsEngine.repair(room, GraphicsEngine.decode(edited), mask);
       }
-      GraphicsEngine.compose(room, product, p, ai);
+      for (int i = 0; i < images.size(); i++) {
+        var product = GraphicsEngine.decode(store.bytes(tenant, images.get(i)));
+        GraphicsEngine.compose(room, product, p.layers().get(i));
+      }
+      GraphicsEngine.label(room, ai);
       String out =
           store.asset(tenant, (String) job.get("room_id"), "image/png", GraphicsEngine.png(room));
       store

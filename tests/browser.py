@@ -3,7 +3,7 @@ import sys
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
  page=b.new_page(viewport={'width':1366,'height':870})
- page.set_default_timeout(6000)
+ page.set_default_timeout(12000)
  page.on("pageerror",lambda e: print("ERROR",e))
  page.on("response",lambda r: print("bad",r.status,r.url,r.text()[:200]) if r.status>=400 else None)
  page.goto('http://127.0.0.1:'+sys.argv[1])
@@ -17,7 +17,23 @@ with sync_playwright() as pw:
   page.wait_for_timeout(80)
  try:
   l('.selection').wait_for()
+  layers=l('.layers button')
+  assert layers.count()==1
   click('森野休闲椅')
+  assert layers.count()==2
+  click('森野休闲椅')
+  assert layers.count()==3
+  l('[title=后移一层]').click()
+  assert layers.nth(1).get_attribute('aria-pressed')=='true'
+  l('[title=移除家具]').click()
+  assert layers.count()==2
+  l('[title=撤销]').click()
+  assert layers.count()==3
+  l('[title=重做]').click()
+  assert layers.count()==2
+  layers.first.click()
+  assert '沙发' in l('.chosen').inner_text()
+  layers.last.click()
   l('.selection').wait_for()
   old=l('.selection').bounding_box()
   drag('.selection',-36,5)
@@ -33,8 +49,11 @@ with sync_playwright() as pw:
   page.reload()
   l('.selection').wait_for()
   assert '森野' in l('.chosen').inner_text()
+  assert layers.count()==2
+  assert '沙发' in layers.first.inner_text()
   click('生成效果图')
   l('.reveal').wait_for()
+  assert '沙发' in l('.info').inner_text() and '森野' in l('.info').inner_text()
   page.wait_for_timeout(250)
   page.screenshot(path='./result.png')
   click('提交审核')

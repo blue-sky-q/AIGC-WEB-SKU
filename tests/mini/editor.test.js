@@ -97,3 +97,26 @@ test('session changes clear the asset cache and a 401 never replays the request'
   await assert.rejects(api.get('/workspace'), (e) => e.expired === true)
   assert.equal(calls, 3)
 })
+
+test('legacy drafts and rotated selection preserve the room mask and layer order', () => {
+  const placement = {
+    x: 80,
+    y: 60,
+    width: 100,
+    rotation: 90,
+    flipX: true,
+    strokes: [{ size: 5, points: [{ x: 11, y: 22 }] }],
+  }
+  const scene = geo.readScene({
+    sku_id: 'chair',
+    sku_version: 3,
+    placement_json: JSON.stringify(placement),
+  })
+  assert.deepEqual(scene.strokes, placement.strokes)
+  assert.equal(scene.layers[0].skuVersion, 3)
+  const images = new Map([['chair', { width: 100, height: 50 }]])
+  scene.layers.push({ ...scene.layers[0], x: 120 })
+  assert.equal(geo.hit({ x: 80, y: 100 }, scene, images), 0)
+  assert.equal(geo.hit({ x: 120, y: 60 }, scene, images), 1)
+  assert.equal(geo.hit({ x: 40, y: 60 }, scene, images), -1)
+})

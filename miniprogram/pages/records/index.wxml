@@ -24,7 +24,7 @@
   <view class="panel">
     <view class="row">
       <image class="ref" mode="aspectFit" src="{{reference}}"/>
-      <view class="grow"><view class="bold cut">{{task.title}}</view><view class="small">{{task.created_by}} · {{task.date}}</view></view>
+      <view class="grow"><view class="bold">{{task.title}}</view><view class="small">{{task.created_by}} · {{task.date}}</view></view>
     </view>
     <view class="hint">{{task.source}} {{task.duration_ms?' · '+task.duration_ms+' ms':''}} {{task.estimated_cost!=null?' · 预计 ¥'+task.estimated_cost:''}}</view>
     <view wx:if="{{task.running}}">正在生成，离开页面后可在方案记录中查看。</view>

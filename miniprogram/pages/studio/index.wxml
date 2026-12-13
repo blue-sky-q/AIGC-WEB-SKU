@@ -36,6 +36,14 @@
       <button disabled="{{!sku||active}}" data-op="brush" class="{{mode==='brush'?'selected':''}}" bindtap="tool">{{mode==='brush'?'完成':'蒙版'}}</button>
       <button disabled="{{!sku||active}}" data-op="remove" bindtap="tool">移除</button>
     </view>
+    <view class="row stack" wx:if="{{labels.length && mode==='move'}}">
+      <text>已摆 {{labels.length}} 件</text>
+      <scroll-view scroll-x class="grow ribbon" scroll-into-view="layer{{selected}}">
+        <text wx:for="{{labels}}" wx:key="*this" id="layer{{index}}" class="tab {{selected===index?'selected':''}}" data-index="{{index}}" bindtap="pickLayer">{{item}}</text>
+      </scroll-view>
+      <button data-op="back" disabled="{{!selected||active}}" bindtap="tool">后移</button>
+      <button data-op="front" disabled="{{selected===labels.length-1||active}}" bindtap="tool">前移</button>
+    </view>
     <view class="row detail" wx:if="{{mode==='brush'}}">
       <text>画笔</text><slider class="grow" min="1" max="18" value="{{brush}}" activeColor="#3168f6" block-size="16" bindchange="brush"/><button bindtap="tool" data-op="erase">清空蒙版</button>
     </view>
@@ -43,7 +51,7 @@
       <view class="grow"><view class="bold cut">{{sku.title}} · {{sku.code}}</view><view class="small cut">{{sku.spec}}</view></view>
       <button class="scale" disabled="{{!!active}}" data-op="smaller" bindtap="tool">−</button><button class="scale" disabled="{{!!active}}" data-op="larger" bindtap="tool">＋</button>
     </view>
-    <view class="hint">{{mode==='brush'?'涂抹要清除的旧家具，完成后选择 AI 引擎':'单指拖动，双指缩放和旋转。效果仅供参考。'}}</view>
+    <view class="hint">{{mode==='brush'?'涂抹要清除的旧家具，完成后选择 AI 引擎':'点商品添加，点画面或清单切换。单指拖动，双指缩放旋转。'}}</view>
   </view>
   <view class="panel catalog">
     <view class="row">

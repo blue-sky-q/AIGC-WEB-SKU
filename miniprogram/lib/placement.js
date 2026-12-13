@@ -10,15 +10,14 @@ function fit(w, h, cw, ch) {
 function point(t, v) {
   return { x: clamp((t.x - v.dx) / v.k, 0, v.w), y: clamp((t.y - v.dy) / v.k, 0, v.h) }
 }
-function initial(category, v, prev) {
+function initial(category, v, n = 0) {
   const fraction = { 沙发: 0.57, 单椅: 0.25, 茶几: 0.34, 边柜: 0.43 }[category] || 0.4
   return {
-    x: prev ? prev.x : v.w * 0.52,
-    y: prev ? prev.y : v.h * 0.624,
+    x: v.w * [0.52, 0.24, 0.77, 0.5][n % 4],
+    y: v.h * ([0.624, 0.7, 0.7, 0.82][n % 4] - Math.floor(n / 4) * 0.15),
     width: fraction * v.w,
     rotation: 0,
     flipX: false,
-    strokes: prev ? prev.strokes : [],
   }
 }
 function transform(start, points, p, v) {
@@ -30,11 +29,37 @@ function transform(start, points, p, v) {
     const factor = dist(points[0], points[1]) / Math.max(1, dist(start[0], start[1]))
     result.width = clamp(p.width * factor, v.w * 0.04, v.w * 1.5)
     result.rotation =
-      (p.rotation + ((angle(points[0], points[1]) - angle(start[0], start[1])) * 180) / Math.PI) % 360
+      (p.rotation + ((angle(points[0], points[1]) - angle(start[0], start[1])) * 180) / Math.PI) %
+      360
   }
   return result
 }
-function paint(ctx, v, room, sku, p, mode, original) {
+function readScene(task) {
+  const { layers, selected, strokes, ...legacy } = JSON.parse(task.placement_json)
+  if (layers) return { layers, selected, strokes }
+  return {
+    layers: [{ ...legacy, skuId: task.sku_id, skuVersion: task.sku_version }],
+    selected: 0,
+    strokes,
+  }
+}
+function hit(pt, scene, images) {
+  const { layers, selected } = scene
+  function inside(l) {
+    const im = images.get(l.skuId)
+    const a = (l.rotation * Math.PI) / 180,
+      x = pt.x - l.x,
+      y = pt.y - l.y
+    return (
+      Math.abs(x * Math.cos(a) + y * Math.sin(a)) <= l.width / 2 &&
+      Math.abs(y * Math.cos(a) - x * Math.sin(a)) <= (l.width * im.height) / im.width / 2
+    )
+  }
+  if (layers[selected] && inside(layers[selected])) return selected
+  for (let i = layers.length - 1; i >= 0; i--) if (inside(layers[i])) return i
+  return -1
+}
+function paint(ctx, v, room, images, scene, mode, original) {
   const { w, h, k, dx, dy } = v
   ctx.save()
   ctx.translate(dx, dy)
@@ -43,23 +68,32 @@ function paint(ctx, v, room, sku, p, mode, original) {
   ctx.rect(0, 0, w, h)
   ctx.clip()
   ctx.drawImage(room, 0, 0, w, h)
-  if (p && !original && mode === 'brush') {
+  if (!original && mode === 'brush') {
     ctx.lineCap = 'round'
     ctx.lineJoin = 'round'
     ctx.strokeStyle = 'rgba(42,105,255,.55)'
-    for (const s of p.strokes) {
+    for (const s of scene.strokes) {
       ctx.lineWidth = s.size
       ctx.beginPath()
       ctx.moveTo(s.points[0].x, s.points[0].y)
       for (const pt of s.points) ctx.lineTo(pt.x + 0.01, pt.y + 0.01)
       ctx.stroke()
     }
-  } else if (p && sku && !original) {
-    const width = p.width,
-      height = (p.width * sku.height) / sku.width
-    ctx.translate(p.x, p.y)
-    ctx.rotate((p.rotation * Math.PI) / 180)
-    ctx.scale(p.flipX ? -1 : 1, 1)
+  } else if (!original && scene.layers.length) {
+    for (const layer of scene.layers) draw(ctx, k, images.get(layer.skuId), layer, false)
+    const selected = scene.layers[scene.selected]
+    draw(ctx, k, images.get(selected.skuId), selected, true)
+  }
+  ctx.restore()
+}
+function draw(ctx, k, sku, p, outline) {
+  ctx.save()
+  const width = p.width,
+    height = (p.width * sku.height) / sku.width
+  ctx.translate(p.x, p.y)
+  ctx.rotate((p.rotation * Math.PI) / 180)
+  ctx.scale(p.flipX ? -1 : 1, 1)
+  if (!outline) {
     ctx.save()
     ctx.translate(0, height * 0.46)
     ctx.scale(width * 0.57, height * 0.15)
@@ -71,6 +105,7 @@ function paint(ctx, v, room, sku, p, mode, original) {
     ctx.fillRect(-1, -1, 2, 2)
     ctx.restore()
     ctx.drawImage(sku, -width / 2, -height / 2, width, height)
+  } else {
     ctx.strokeStyle = '#3168f6'
     ctx.fillStyle = 'white'
     ctx.lineWidth = 1.5 / k
@@ -85,4 +120,4 @@ function paint(ctx, v, room, sku, p, mode, original) {
   }
   ctx.restore()
 }
-module.exports = { fit, point, initial, transform, paint, dist }
+module.exports = { readScene, hit, fit, point, initial, transform, paint, dist }

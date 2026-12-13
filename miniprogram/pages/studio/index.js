@@ -5,6 +5,8 @@ const geo = require('../../lib/placement')
 Page({
   data: {
     screen: 'loading',
+    labels: [],
+    selected: 0,
     busy: false,
     error: '',
     users: [],
@@ -105,7 +107,9 @@ Page({
       return
     }
     wx.showActionSheet({
-      itemList: users.map((u) => u.tenant + ' · ' + u.name + (u.manager ? '（主管）' : '（设计师）')),
+      itemList: users.map(
+        (u) => u.tenant + ' · ' + u.name + (u.manager ? '（主管）' : '（设计师）'),
+      ),
       success: ({ tapIndex }) => {
         this.run(async () => {
           const next = users[tapIndex]
@@ -113,7 +117,8 @@ Page({
           const same = next.tenant === this.data.user.tenant
           await api.login(next)
           wx.reLaunch({
-            url: '/pages/studio/index' + (same && this.data.room ? '?room=' + this.data.room.id : ''),
+            url:
+              '/pages/studio/index' + (same && this.data.room ? '?room=' + this.data.room.id : ''),
           })
         })
       },
@@ -207,26 +212,36 @@ Page({
   async rebind() {
     this.bg = await this.image(this.data.room.photo)
     this.view = geo.fit(this.bg.width, this.bg.height, this.cw, this.ch)
-    if (this.data.sku) this.fg = await this.image(this.data.sku.image)
-    this.paint()
+    await this.applyScene(this.scene, true)
   },
   paint() {
     this.ctx.clearRect(0, 0, this.cw, this.ch)
     if (this.bg)
-      geo.paint(this.ctx, this.view, this.bg, this.fg, this.p, this.data.mode, this.data.compare)
+      geo.paint(
+        this.ctx,
+        this.view,
+        this.bg,
+        this.images,
+        this.scene,
+        this.data.mode,
+        this.data.compare,
+      )
   },
   async open(id) {
     const room =
       this.data.rooms.find((r) => r.id === (id || this.firstRoom)) || this.data.rooms[0] || null
     this.firstRoom = null
     this.bg = null
-    this.fg = null
+    this.images = new Map()
+    this.scene = { layers: [], selected: 0, strokes: [] }
     this.p = null
     this.undo = []
     this.redo = []
     this.dirty = false
     this.setData({
       room,
+      labels: [],
+      selected: 0,
       roomIndex: Math.max(0, this.data.rooms.indexOf(room)),
       sku: null,
       mode: 'move',
@@ -249,8 +264,7 @@ Page({
   },
   async restore(task) {
     if (task.photo !== this.data.room.photo) throw new Error('底图已切换，历史方案仅供查看')
-    const placement = JSON.parse(task.placement_json)
-    await this.select(task.sku_id, false, placement)
+    await this.applyScene(geo.readScene(task))
     this.undo = []
     this.redo = []
     this.dirty = false
@@ -265,23 +279,54 @@ Page({
     })
     clearTimeout(this.timer)
   },
-  async select(id, save = true, placement) {
+  async applyScene(scene, reload = false) {
+    const images = new Map()
+    for (const { skuId } of scene.layers) {
+      if (images.has(skuId)) continue
+      const sku = this.items.find((i) => i.id === skuId)
+      if (!sku) throw new Error('商品已不可用')
+      const image = !reload && this.images.get(skuId)
+      images.set(skuId, image || (await this.image(sku.image)))
+    }
+    this.images = images
+    this.scene = scene
+    this.focusLayer(scene.selected)
+  },
+  focusLayer(index) {
+    this.drag = null
+    this.scene.selected = index
+    this.p = this.scene.layers[index] || null
+    const products = this.scene.layers.map((l) => this.items.find((i) => i.id === l.skuId))
+    this.setData({
+      sku: products[index] || null,
+      labels: products.map((i, n) => n + 1 + ' · ' + i.title),
+      selected: index,
+      mode: 'move',
+    })
+    this.paint()
+  },
+  pickLayer(e) {
+    if (this.data.busy || this.data.active) return
+    this.focusLayer(Number(e.currentTarget.dataset.index))
+  },
+  async select(id, save = true) {
     if (!this.bg) throw new Error('请先选择房间并上传照片')
     const sku = this.items.find((i) => i.id === id)
     if (!sku) throw new Error('商品已不可用')
-    const fg = await this.image(sku.image)
+    const { layers } = this.scene
+    if (layers.length >= 12) throw new Error('最多摆放 12 件，请先移除一件家具')
+    const image = this.images.get(id) || (await this.image(sku.image))
     if (save) this.checkpoint()
-    this.fg = fg
-    this.p = placement || geo.initial(sku.category, this.view, this.p)
-    this.setData({ sku, mode: 'move' })
-    this.paint()
+    this.images.set(id, image)
+    layers.push({ ...geo.initial(sku.category, this.view, layers.length), skuId: id })
+    this.focusLayer(layers.length - 1)
   },
   choose(e) {
     if (this.data.active) return
     this.run(() => this.select(e.currentTarget.dataset.id))
   },
   snapshot() {
-    return JSON.stringify({ id: this.data.sku && this.data.sku.id, p: this.p })
+    return JSON.stringify(this.scene)
   },
   checkpoint() {
     this.undo.push(this.snapshot())
@@ -297,18 +342,11 @@ Page({
       if (!from.length) return
       const current = this.snapshot(),
         s = JSON.parse(from[from.length - 1])
-      if (s.id) await this.select(s.id, false, s.p)
-      else this.clear()
+      await this.applyScene(s)
       from.pop()
       to.push(current)
       this.setData({ canUndo: !!this.undo.length, canRedo: !!this.redo.length })
     })
-  },
-  clear() {
-    this.p = null
-    this.fg = null
-    this.setData({ sku: null, mode: 'move' })
-    this.paint()
   },
   tool(e) {
     if (!this.p || this.data.busy || this.data.active) return
@@ -319,10 +357,20 @@ Page({
       return
     }
     this.checkpoint()
-    if (op === 'remove') return this.clear()
+    const { layers, selected } = this.scene
+    if (op === 'remove') {
+      const [removed] = layers.splice(selected, 1)
+      if (!layers.some((l) => l.skuId === removed.skuId)) this.images.delete(removed.skuId)
+      return this.focusLayer(Math.max(0, Math.min(selected, layers.length - 1)))
+    }
+    if (op === 'front' || op === 'back') {
+      const next = Math.max(0, Math.min(layers.length - 1, selected + (op === 'front' ? 1 : -1)))
+      layers.splice(next, 0, layers.splice(selected, 1)[0])
+      return this.focusLayer(next)
+    }
     if (op === 'flip') this.p.flipX = !this.p.flipX
     if (op === 'rotate') this.p.rotation = (this.p.rotation + 15) % 360
-    if (op === 'erase') this.p.strokes = []
+    if (op === 'erase') this.scene.strokes = []
     if (op === 'larger' || op === 'smaller')
       this.p.width = Math.max(
         0.04 * this.view.w,
@@ -342,17 +390,23 @@ Page({
     if (this.data.mode === 'brush') {
       if (pts.length !== 1) return
       if (
-        this.p.strokes.length >= 100 ||
-        this.p.strokes.reduce((n, s) => n + s.points.length, 0) >= 12000
+        this.scene.strokes.length >= 100 ||
+        this.scene.strokes.reduce((n, s) => n + s.points.length, 0) >= 12000
       )
         return ui.notice('笔画已满，请先清除部分蒙版')
       this.checkpoint()
-      this.p.strokes.push({
+      this.scene.strokes.push({
         size: Math.max(1, (this.view.w * this.data.brush) / 100),
         points: [pts[0]],
       })
       this.paint()
-    } else if (!this.drag) this.checkpoint()
+    } else if (!this.drag) {
+      const index =
+        pts.length === 1 ? geo.hit(pts[0], this.scene, this.images) : this.scene.selected
+      if (index < 0) return
+      if (index !== this.scene.selected) this.focusLayer(index)
+      this.checkpoint()
+    }
     this.drag = { pts, p: this.p }
   },
   move(e) {
@@ -360,7 +414,7 @@ Page({
     const pts = this.touches(e)
     if (!pts.length) return
     if (this.data.mode === 'brush') {
-      const strokes = this.p.strokes,
+      const strokes = this.scene.strokes,
         points = strokes[strokes.length - 1].points
       if (pts.length !== 1 || geo.dist(points[points.length - 1], pts[0]) < 1 / this.view.k) return
       if (strokes.reduce((n, s) => n + s.points.length, 0) >= 12000) {
@@ -370,7 +424,10 @@ Page({
       }
       points.push(pts[0])
     } else if (pts.length !== this.drag.pts.length) this.drag = { pts, p: this.p }
-    else this.p = geo.transform(this.drag.pts, pts, this.drag.p, this.view)
+    else {
+      this.p = geo.transform(this.drag.pts, pts, this.drag.p, this.view)
+      this.scene.layers[this.scene.selected] = this.p
+    }
     this.paint()
   },
   end(e) {
@@ -394,7 +451,8 @@ Page({
   manage(e) {
     const type = e.currentTarget.dataset.type
     this.run(async () => {
-      if (type === 'product' || (await this.discard())) wx.navigateTo({ url: '/pages/manage/index?type=' + type })
+      if (type === 'product' || (await this.discard()))
+        wx.navigateTo({ url: '/pages/manage/index?type=' + type })
     })
   },
   photo() {
@@ -429,10 +487,10 @@ Page({
       if (!this.p || !sku) return
       if (!draft) {
         if (this.data.active) return
-        if (provider === 'local' && this.p.strokes.length)
+        if (provider === 'local' && this.scene.strokes.length)
           throw new Error('本地合成不支持修复。请清空蒙版或选择已配置的 AI 引擎。')
         if (provider !== 'local') {
-          if (!this.p.strokes.length) throw new Error('请先涂抹要修复的旧家具区域')
+          if (!this.scene.strokes.length) throw new Error('请先涂抹要修复的旧家具区域')
           if (
             !(await ui.confirm(
               '确认 AI 修复',
@@ -449,7 +507,7 @@ Page({
         roomImageId: room.photo,
         skuId: sku.id,
         provider,
-        placement: this.p,
+        placement: this.scene,
         requestKey: api.requestKey(),
       })
       this.dirty = false

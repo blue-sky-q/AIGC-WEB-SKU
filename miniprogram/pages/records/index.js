@@ -1,3 +1,4 @@
+const { readScene } = require('../../lib/placement')
 const api = require('../../lib/api')
 const ui = require('../../lib/ui')
 function time(ms) {
@@ -62,11 +63,14 @@ Page({
       if (!room) throw new Error('房间不存在或无权访问')
       const raw = await api.list(room.id)
       const records = raw.map((t) => {
-        const p = products.find((i) => i.id === t.sku_id)
+        const names = readScene(t).layers.map((l) => {
+          const p = products.find((i) => i.id === l.skuId)
+          return p ? p.title + ' · ' + p.code : '商品不可用'
+        })
         const { placement_json, ...rest } = t
         return {
           ...rest,
-          title: p ? p.title + ' · ' + p.code : '商品不可用',
+          title: (names.length > 1 ? names.length + ' 件 · ' : '') + names.join('、'),
           date: time(t.created_at),
           label: room.adopted === t.id ? '已采用' : ui.statuses[t.status],
           source: ui.engine(t.provider),
@@ -91,7 +95,8 @@ Page({
         original: false,
         loading: false,
         pending: records.filter((t) => t.status === 'PENDING').length,
-        review: !!task && task.status === 'PENDING' && user.manager && user.name !== task.created_by,
+        review:
+          !!task && task.status === 'PENDING' && user.manager && user.name !== task.created_by,
         canEdit: !!task && room.photo === task.photo && !task.running,
         active: records.some((t) => t.running),
       })
@@ -151,7 +156,9 @@ Page({
         ))
       )
         return
-      const next = await api.post(api.renders + '/' + t.id + '/retry', { requestKey: api.requestKey() })
+      const next = await api.post(api.renders + '/' + t.id + '/retry', {
+        requestKey: api.requestKey(),
+      })
       await this.refresh(next.id)
     })
   },

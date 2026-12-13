@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import {
   LayoutGrid,
   History,
@@ -38,6 +38,8 @@ import {
   LogOut,
   House,
   SlidersHorizontal,
+  ArrowUp,
+  ArrowDown,
 } from 'lucide-vue-next'
 import {
   api,
@@ -48,7 +50,8 @@ import {
   type Room,
   type Product,
   type Point,
-  type Placement,
+  type Layer,
+  type Scene,
   type Task,
   type Engine,
 } from './api'
@@ -93,7 +96,9 @@ const states: Record<string, string> = {
 }
 const date = (ms: number) => new Date(ms).toLocaleString('zh-CN', { hour12: false })
 const pending = computed(() => versions.value.filter((t) => t.status === 'PENDING'))
-const active = computed(() => versions.value.find((t) => ['QUEUED', 'PROCESSING'].includes(t.status)))
+const active = computed(() =>
+  versions.value.find((t) => ['QUEUED', 'PROCESSING'].includes(t.status)),
+)
 const task = ref<Task>(),
   comparison = ref(50),
   reviewNote = ref(''),
@@ -139,7 +144,11 @@ async function initialize() {
   if (user.value) {
     await workspace()
     let lastRoom = ''
-    try { lastRoom = localStorage.getItem('room') || '' } catch { /* Storage is optional. */ }
+    try {
+      lastRoom = localStorage.getItem('room') || ''
+    } catch {
+      /* Storage is optional. */
+    }
     await openRoom(rooms.value.find((r) => r.id === lastRoom)?.id || rooms.value[0]?.id)
   }
   ready.value = true
@@ -162,7 +171,11 @@ async function openRoom(id: string) {
   clearTimeout(poll)
   dialog.value = ''
   rid.value = id || ''
-  try { localStorage.setItem('room', rid.value) } catch { /* Continue without persistence. */ }
+  try {
+    localStorage.setItem('room', rid.value)
+  } catch {
+    /* Continue without persistence. */
+  }
   await history()
   const draft = versions.value.find((t) => t.id === room.value?.draft)
   await background(draft)
@@ -172,7 +185,7 @@ async function background(draft?: Task) {
   zoom.value = 1
   pan.value = { x: 0, y: 0 }
   mode.value = 'move'
-  config.value = undefined
+  scene.value = emptyScene()
   bg.value = undefined
   past.value = []
   future.value = []
@@ -188,7 +201,7 @@ function restore(t: Task) {
     toast('该版本使用历史底图，仅支持查看')
     return
   }
-  config.value = { sku: t.sku_id, p: JSON.parse(t.placement_json) }
+  scene.value = readScene(t)
   provider.value = engines.value.some((e) => e.id === t.provider) ? t.provider : 'local'
   dialog.value = ''
   past.value = []
@@ -230,12 +243,30 @@ function addSku(e: Event) {
     toast('商品已加入家具库')
   })
 }
-type Config = { sku: string; p: Placement }
-const config = ref<Config>(),
-  p = computed(() => config.value?.p),
-  sku = computed(() => product(config.value?.sku || ''))
+function readScene(t: Task): Scene {
+  const { strokes, layers, selected, ...legacy } = JSON.parse(t.placement_json)
+  if (layers) return { layers, selected, strokes }
+  return {
+    layers: [{ ...legacy, skuId: t.sku_id, skuVersion: t.sku_version }],
+    selected: 0,
+    strokes,
+  }
+}
+function furnitureList(t: Task, short = false) {
+  const layers = readScene(t).layers
+  const names = layers.map(({ skuId }) => {
+    const item = product(skuId)
+    return item ? item.title + (short ? '' : ' · ' + item.code) : '商品不可用'
+  })
+  return short && layers.length > 1 ? names[0] + ' 等 ' + layers.length + ' 件' : names.join('、')
+}
+const emptyScene = (): Scene => ({ layers: [], selected: 0, strokes: [] })
+const scene = ref(emptyScene()),
+  p = computed(() => scene.value.layers[scene.value.selected]),
+  sku = computed(() => product(p.value?.skuId)),
+  images = ref(new Map<string, HTMLImageElement>())
 const bg = ref<HTMLImageElement>(),
-  fg = ref<HTMLImageElement>(),
+  fg = computed(() => images.value.get(p.value?.skuId)),
   canvas = ref<HTMLCanvasElement>(),
   stage = ref<HTMLElement>(),
   editor = ref<HTMLElement>()
@@ -274,7 +305,7 @@ const percent = computed(() =>
   sku.value && p.value ? Math.round((p.value.width / standard(sku.value)) * 100) : 100,
 )
 const clamp = (x: number, max: number, min = 0) => Math.max(min, Math.min(max, x))
-const snapshot = () => JSON.stringify(config.value || null)
+const snapshot = () => JSON.stringify(scene.value)
 function checkpoint() {
   past.value.push(snapshot())
   if (past.value.length > 45) past.value.shift()
@@ -285,62 +316,103 @@ function step(undo = true) {
     to = undo ? future : past
   if (!from.value.length) return
   to.value.push(snapshot())
-  config.value = JSON.parse(from.value.pop()!) || undefined
+  scene.value = JSON.parse(from.value.pop()!)
+  mode.value = 'move'
 }
 function change(kind: string) {
   if (!p.value) return
   checkpoint()
   if (kind === 'flip') p.value.flipX = !p.value.flipX
   if (kind === 'rotate') p.value.rotation = (p.value.rotation + 15) % 360
-  if (kind === 'clear') config.value = undefined
-  if (kind === 'mask') p.value.strokes = []
+  const { layers, selected } = scene.value
+  if (kind === 'clear') {
+    layers.splice(selected, 1)
+    scene.value.selected = Math.max(0, Math.min(selected, layers.length - 1))
+    mode.value = 'move'
+  }
+  if (kind === 'front' || kind === 'back') {
+    const next = clamp(selected + (kind === 'front' ? 1 : -1), layers.length - 1)
+    layers.splice(next, 0, layers.splice(selected, 1)[0])
+    scene.value.selected = next
+  }
+  if (kind === 'mask') scene.value.strokes = []
 }
+function selectLayer(index: number) {
+  scene.value.selected = index
+  mode.value = 'move'
+}
+watch(
+  () => [scene.value.selected, scene.value.layers.length],
+  () => {
+    const strip = editor.value?.querySelector<HTMLElement>('.layers')
+    const current = strip?.querySelector<HTMLElement>('[aria-pressed="true"]')
+    if (strip && current) {
+      const dx = current.getBoundingClientRect().left - strip.getBoundingClientRect().left
+      if (dx < 0) strip.scrollLeft += dx
+      else if (dx + current.offsetWidth > strip.clientWidth)
+        strip.scrollLeft += dx + current.offsetWidth - strip.clientWidth
+    }
+  },
+  { flush: 'post' },
+)
 function choose(item: Product, at?: Point, save = true) {
   if (!bg.value) {
     dialog.value = room.value ? 'upload' : 'rooms'
     return
   }
+  const layers = scene.value.layers
+  if (layers.length >= 12) return toast('最多摆放 12 件，请先移除一件家具')
   if (save) checkpoint()
-  config.value = {
-    sku: item.id,
-    p: {
-      x: at?.x ?? p.value?.x ?? W.value * 0.52,
-      y: at?.y ?? p.value?.y ?? H.value * 0.624,
-      width: standard(item),
-      rotation: 0,
-      flipX: false,
-      strokes: p.value?.strokes || [],
-    },
-  }
-  mode.value = 'move'
+  const n = layers.length
+  layers.push({
+    skuId: item.id,
+    x: at?.x ?? W.value * [0.52, 0.24, 0.77, 0.5][n % 4],
+    y: at?.y ?? H.value * ([0.624, 0.7, 0.7, 0.82][n % 4] - Math.floor(n / 4) * 0.15),
+    width: standard(item),
+    rotation: 0,
+    flipX: false,
+  })
+  selectLayer(n)
 }
 async function load(id: string) {
   const im = new Image()
   im.src = asset(id)
   let timer = 0
   try {
-    await Promise.race([im.decode(),new Promise<never>((_, fail) => {
-      timer = window.setTimeout(() => fail(new Error('timeout')), 20000)
-    })])
+    await Promise.race([
+      im.decode(),
+      new Promise<never>((_, fail) => {
+        timer = window.setTimeout(() => fail(new Error('timeout')), 20000)
+      }),
+    ])
     return im
   } catch {
     throw new Error('图片加载失败，请检查连接后重试。')
-  } finally {window.clearTimeout(timer)}
-}
-watch(sku, async (item) => {
-  fg.value = undefined
-  if (item) {
-    try {
-      const image = await load(item.image)
-      if (sku.value?.id === item.id) fg.value = image
-    } catch { toast('家具图片加载失败，请重试。') }
+  } finally {
+    window.clearTimeout(timer)
   }
-})
+}
+const loading = new Set<string>()
+watch(
+  () => scene.value.layers.map((l) => l.skuId),
+  (ids) => {
+    for (const id of images.value.keys()) if (!ids.includes(id)) images.value.delete(id)
+    for (const id of ids) {
+      const item = product(id)
+      if (!item || loading.has(id) || images.value.has(id)) continue
+      loading.add(id)
+      load(item.image)
+        .then((image) => {
+          if (scene.value.layers.some((l) => l.skuId === id)) images.value.set(id, image)
+        })
+        .catch(() => toast('家具图片加载失败，请检查网络后重试。'))
+        .finally(() => loading.delete(id))
+    }
+  },
+)
 function draw() {
   const c = canvas.value,
-    b = bg.value,
-    d = p.value,
-    f = fg.value
+    b = bg.value
   if (!b || !c) return
   if (c.width !== b.width || c.height !== b.height) {
     c.width = b.width
@@ -348,12 +420,12 @@ function draw() {
   }
   const g = c.getContext('2d')!
   g.drawImage(b, 0, 0)
-  if (!d || !f || original.value) return
+  if (original.value) return
   if (mode.value === 'brush') {
     g.strokeStyle = '#2971ff88'
     g.lineCap = 'round'
     g.lineJoin = 'round'
-    for (const s of d.strokes) {
+    for (const s of scene.value.strokes) {
       g.lineWidth = s.size
       g.beginPath()
       g.moveTo(s.points[0].x, s.points[0].y)
@@ -362,6 +434,12 @@ function draw() {
     }
     return
   }
+  for (const layer of scene.value.layers) {
+    const image = images.value.get(layer.skuId)
+    if (image) drawLayer(g, layer, image)
+  }
+}
+function drawLayer(g: CanvasRenderingContext2D, d: Layer, f: HTMLImageElement) {
   const w = d.width,
     h = (w * f.height) / f.width
   g.save()
@@ -381,7 +459,7 @@ function draw() {
   g.drawImage(f, -w / 2, -h / 2, w, h)
   g.restore()
 }
-watch([canvas, bg, fg, p, original, mode], draw, { deep: true, flush: 'post' })
+watch([canvas, bg, images, scene, original, mode], draw, { deep: true, flush: 'post' })
 function coords(e: MouseEvent) {
   const box = canvas.value!.getBoundingClientRect()
   return {
@@ -393,9 +471,28 @@ let drag: { kind: string; pt: Point; start: Point; w: number; a: number } | unde
 function down(e: PointerEvent, kind: string) {
   if (!canvas.value || e.button !== 0 || drag) return
   if (mode.value === 'hand') kind = 'hand'
+  const pt = coords(e)
+  if (kind === 'none' && e.target === canvas.value) {
+    const { layers } = scene.value
+    for (let i = layers.length - 1; i >= 0; i--) {
+      const l = layers[i],
+        im = images.value.get(l.skuId)
+      if (!im) continue
+      const angle = (l.rotation * Math.PI) / 180,
+        x = pt.x - l.x,
+        y = pt.y - l.y
+      if (
+        Math.abs(x * Math.cos(angle) + y * Math.sin(angle)) <= l.width / 2 &&
+        Math.abs(y * Math.cos(angle) - x * Math.sin(angle)) <= (l.width * im.height) / im.width / 2
+      ) {
+        selectLayer(i)
+        kind = 'move'
+        break
+      }
+    }
+  }
   const d = p.value
   if (kind !== 'hand' && (!d || kind === 'none')) return
-  const pt = coords(e)
   if (kind !== 'hand') checkpoint()
   drag = {
     kind,
@@ -405,7 +502,7 @@ function down(e: PointerEvent, kind: string) {
     a: d?.rotation || 0,
   }
   if (kind === 'brush')
-    d!.strokes.push({ size: Math.max(1, (W.value * brush.value) / 100), points: [pt] })
+    scene.value.strokes.push({ size: Math.max(1, (W.value * brush.value) / 100), points: [pt] })
   stage.value!.setPointerCapture(e.pointerId)
 }
 function move(e: PointerEvent) {
@@ -436,7 +533,7 @@ function move(e: PointerEvent) {
       Math.round(
         a + ((Math.atan2(y - d.y, x - d.x) - Math.atan2(pt.y - d.y, pt.x - d.x)) * 180) / Math.PI,
       ) % 360
-  if (kind === 'brush') d.strokes.at(-1)!.points.push({ x, y })
+  if (kind === 'brush') scene.value.strokes.at(-1)!.points.push({ x, y })
 }
 function drop(e: DragEvent) {
   const i = product(e.dataTransfer?.getData('text/plain') || '')
@@ -481,7 +578,7 @@ onUnmounted(() => {
 })
 function result(t: Task, from = '') {
   task.value = t
-  comparison.value = 38
+  comparison.value = readScene(t).layers.length > 1 ? 10 : 38
   reviewNote.value = ''
   origin.value = from
   dialog.value = 'result'
@@ -509,7 +606,7 @@ function track(id: string) {
 function submit(draft = false, retry?: Task) {
   if (!room.value) return
   if (document.fullscreenElement) document.exitFullscreen()
-  if (!draft && !retry && p.value?.strokes.length && provider.value === 'local') {
+  if (!draft && !retry && scene.value.strokes.length && provider.value === 'local') {
     dialog.value = 'engine'
     return
   }
@@ -526,11 +623,12 @@ function submit(draft = false, retry?: Task) {
           roomId: rid.value,
           skuId: sku.value!.id,
           roomImageId: room.value!.photo,
-          placement: p.value,
+          placement: scene.value,
           provider: provider.value,
           requestKey,
         })
     dialog.value = ''
+    if (room.value?.id === t.room_id) room.value.draft = t.id
     await history()
     if (draft) toast('草稿已保存到当前房间')
     else track(t.id)
@@ -547,7 +645,11 @@ function decide(action: string) {
     await history()
     task.value = versions.value.find((v) => v.id === t.id)
     toast(
-      action === 'submit' ? '已提交设计主管审核' : action === 'yes' ? '已采用此方案' : '已退回设计师',
+      action === 'submit'
+        ? '已提交设计主管审核'
+        : action === 'yes'
+          ? '已采用此方案'
+          : '已退回设计师',
     )
   })
 }
@@ -613,10 +715,10 @@ const engineName = (key: string) =>
         </button>
       </nav>
       <div class="grow"></div>
-      <button title="试摆指南" class="plain help" @click="show('help')"><CircleHelp /></button><em></em>
+      <button title="试摆指南" class="plain help" @click="show('help')"><CircleHelp /></button
+      ><em></em>
       <button class="account plain" @click="show('account')">
-        <span class="avatar">{{ user.name[0] }}</span
-        ><span>{{ user.name }}</span
+        <span class="avatar">{{ user.name[0] }}</span><span>{{ user.name }}</span
         ><small>{{ user.manager ? '设计主管' : '设计师' }}</small
         ><ChevronDown />
       </button>
@@ -652,7 +754,12 @@ const engineName = (key: string) =>
               <X /></button
           ></label>
           <div class="filters">
-            <button v-for="c in categories" :key="c" :class="{ on: filter === c }" @click="filter = c">
+            <button
+              v-for="c in categories"
+              :key="c"
+              :class="{ on: filter === c }"
+              @click="filter = c"
+            >
               {{ c }}
             </button>
           </div>
@@ -661,6 +768,7 @@ const engineName = (key: string) =>
               v-for="i in products"
               :key="i.id"
               :class="['tile', { chosen: sku?.id === i.id }]"
+              :title="'添加到房间 · ' + i.title"
               @click="choose(i)"
               draggable="true"
               @dragstart="$event.dataTransfer!.setData('text/plain', i.id)"
@@ -765,6 +873,30 @@ const engineName = (key: string) =>
               <Eye />{{ original ? '房间原图' : '按住看原图' }}
             </button>
           </div>
+          <div v-if="scene.layers.length && mode !== 'brush'" class="layerBar">
+            <b>已摆 {{ scene.layers.length }} 件</b>
+            <div class="layers">
+              <button
+                v-for="(layer, i) in scene.layers"
+                :key="i"
+                :aria-pressed="scene.selected === i"
+                @click="selectLayer(i)"
+              >
+                <img :src="asset(product(layer.skuId)!.image)" alt="" />
+                {{ i + 1 }} · {{ product(layer.skuId)?.title }}
+              </button>
+            </div>
+            <button title="后移一层" :disabled="!scene.selected" @click="change('back')">
+              <ArrowDown />
+            </button>
+            <button
+              title="前移一层"
+              :disabled="scene.selected === scene.layers.length - 1"
+              @click="change('front')"
+            >
+              <ArrowUp />
+            </button>
+          </div>
           <div class="inspector" v-if="mode === 'brush' && p">
             <b>涂抹旧家具</b><span class="sub">画笔</span
             ><input type="range" min="1" max="18" v-model.number="brush" />
@@ -775,8 +907,7 @@ const engineName = (key: string) =>
           <div class="inspector" v-else-if="sku && p">
             <div class="mini"><img :src="asset(sku.image)" /></div>
             <div class="details">
-              <b>{{ sku.title }}</b
-              ><small>{{ sku.code }}</small>
+              <b>{{ sku.title }}</b><small>{{ sku.code }}</small>
               <p>{{ sku.spec }}</p>
             </div>
             <div class="grow"></div>
@@ -790,7 +921,8 @@ const engineName = (key: string) =>
                 @pointerdown="checkpoint"
                 @keydown="checkpoint"
                 @input="
-                  p.width = (standard(sku) * Number(($event.target as HTMLInputElement).value)) / 100
+                  p.width =
+                    (standard(sku) * Number(($event.target as HTMLInputElement).value)) / 100
                 "
               /><span>{{ percent }}%</span></label
             >
@@ -825,7 +957,7 @@ const engineName = (key: string) =>
           <LogOut />退出登录
         </button>
         <div v-if="downloads" class="downloads">
-          <h4>V1 下载</h4>
+          <h4>版本下载</h4>
           <a href="/api/v1/downloads/source.zip">源码 ZIP</a
           ><a href="/api/v1/downloads/studio.jar">运行包 JAR</a
           ><a href="/api/v1/downloads/README.md">方案及说明</a>
@@ -919,13 +1051,15 @@ const engineName = (key: string) =>
         <p v-if="provider === 'local'">
           本地合成使用原始商品图和接触阴影，不会清除旧家具，也不会调用外部模型。
         </p>
-        <p v-if="engines.length === 1">当前未配置云端模型。启用 AI 修复需要在服务端配置模型和密钥。</p>
+        <p v-if="engines.length === 1">
+          当前未配置云端模型。启用 AI 修复需要在服务端配置模型和密钥。
+        </p>
         <p v-if="provider !== 'local'">
           AI
           只修复涂抹区域，随后叠加商品图。生成会将房间图及蒙版发送给所选供应商，可能产生费用。请确认已获授权。
         </p>
         <button
-          v-if="provider === 'local' && p?.strokes.length"
+          v-if="provider === 'local' && scene.strokes.length"
           @click="
             change('mask');
             dialog = ''
@@ -934,7 +1068,7 @@ const engineName = (key: string) =>
           清除蒙版并返回
         </button>
         <button
-          v-else-if="provider !== 'local' && !p?.strokes.length"
+          v-else-if="provider !== 'local' && !scene.strokes.length"
           @click="
             mode = 'brush';
             dialog = ''
@@ -959,7 +1093,7 @@ const engineName = (key: string) =>
         >
           <img :src="asset(t.output_asset || product(t.sku_id)!.image)" />
           <div>
-            {{ product(t.sku_id)?.title }} · {{ states[t.status] }}
+            {{ furnitureList(t, true) }} · {{ states[t.status] }}
             <p>{{ t.created_by }} · {{ date(t.created_at) }}</p>
           </div>
           <small v-if="room?.adopted === t.id">已采用</small><ChevronRight />
@@ -980,7 +1114,7 @@ const engineName = (key: string) =>
         <div class="row info">
           <img :src="asset(product(task.sku_id)!.image)" />
           <div>
-            <b>{{ product(task.sku_id)?.title }} · {{ product(task.sku_id)?.code }}</b>
+            <b>{{ furnitureList(task) }}</b>
             <p>
               {{ task.created_by }} · {{ date(task.created_at) }} · {{ engineName(task.provider) }}
               {{ task.duration_ms ? (task.duration_ms / 1000).toFixed(1) + 's' : '' }}
@@ -990,7 +1124,9 @@ const engineName = (key: string) =>
           <div class="grow"></div>
           <b>{{ room?.adopted === task.id ? '已采用' : states[task.status] }}</b>
         </div>
-        <p v-if="task.status === 'DRAFT'">上方为保存时的房间原图，点击「继续编辑」可还原家具摆放。</p>
+        <p v-if="task.status === 'DRAFT'">
+          上方为保存时的房间原图，点击「继续编辑」可还原家具摆放。
+        </p>
         <p v-if="task.note">{{ task.reviewer || '系统' }} · {{ task.note }}</p>
         <p v-if="task.status === 'PENDING' && !user.manager">
           等待设计主管审核。{{ users.length ? '可在右上角账号菜单切换主管体验审核。' : '' }}
@@ -1025,7 +1161,9 @@ const engineName = (key: string) =>
             <button
               v-if="task.output_asset || task.status === 'FAILED'"
               :disabled="busy || !!active"
-              @click="task.provider === 'local' ? submit(false, task) : (edit(task), show('engine'))"
+              @click="
+                task.provider === 'local' ? submit(false, task) : (edit(task), show('engine'))
+              "
             >
               <RefreshCcw />重新生成
             </button>
@@ -1043,7 +1181,8 @@ const engineName = (key: string) =>
       <template v-if="dialog === 'help'">
         <h4>如何试摆</h4>
         <p>
-          选择项目和房间，上传实景照片。从家具库点选或拖入一件商品。拖动蓝框调整位置，拖动四角等比缩放，顶部手柄控制旋转。
+          选择项目和房间，上传实景照片。从家具库点选或拖入商品，每次新增一件，最多 12
+          件。点画面或下方清单切换家具，箭头可调整前后顺序。拖动蓝框调整位置，拖动四角等比缩放，顶部手柄控制旋转。
         </p>
         <p>
           保存草稿可保留摆放。生成后拖动分隔线对比原图，在方案记录中可切换版本并提交审核。主管通过后，该房间会标记采用的版本。

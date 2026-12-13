@@ -37,8 +37,8 @@ function page(name) {
   }
 }
 const event = (dataset = {}) => ({ currentTarget: { dataset } })
-async function until(check) {
-  for (let n = 0; n < 180; n++) {
+async function until(check, attempts = 180) {
+  for (let n = 0; n < attempts; n++) {
     if (errors.length) throw Error(errors.join('; '))
     if (check()) return
     await wait(100)
@@ -103,7 +103,7 @@ test(
   'native editor to Spring: session, upload, draft, render, compare, reviewer, isolation',
   { timeout: 85000 },
   async (t) => {
-    const jar = path.join(repo, 'target/studio-1.0.0.jar')
+    const jar = path.join(repo, 'target/studio-1.1.0-SNAPSHOT.jar')
     assert.ok(fs.existsSync(jar), 'Build the backend with mvn package first')
     const server = spawn(
       'java',
@@ -130,7 +130,7 @@ test(
     server.stderr.on('data', (b) => {
       logs += b.toString()
     })
-    await until(() => logs.includes('Started Studio') || server.exitCode !== null)
+    await until(() => logs.includes('Started Studio') || server.exitCode !== null, 450)
     const port = logs.match(/Tomcat started on port (\d+)/)
     assert.ok(port, logs.slice(-1000))
     require('../../miniprogram/config').origin = 'http://127.0.0.1:' + port[1]
@@ -156,24 +156,59 @@ test(
     await api.upload('/rooms/' + roomId + '/photo', path.join(sample, 'room.jpg'))
     await studio.start(roomId)
     await studio.select(product)
+    assert.equal(studio.scene.layers.length, 2)
+    const original = { ...studio.scene.layers[0] }
     const old = studio.p.x
-    studio.begin({ touches: [{ x: 200, y: 130 }] })
-    studio.move({ touches: [{ x: 170, y: 130 }] })
+    studio.begin({ touches: [{ x: 94, y: 182 }] })
+    studio.move({ touches: [{ x: 64, y: 182 }] })
     studio.end({ touches: [] })
     assert.ok(studio.p.x < old)
+    assert.deepEqual(studio.scene.layers[0], original)
+    await studio.select(product)
+    assert.equal(studio.scene.layers.length, 3)
+    studio.tool(event({ op: 'back' }))
+    assert.equal(studio.scene.selected, 1)
+    assert.ok(studio.scene.layers[2].x < old && studio.scene.layers[1].x > old)
+    studio.tool(event({ op: 'remove' }))
+    assert.equal(studio.scene.layers.length, 2)
+    studio.step(event({ type: 'undo' }))
+    await until(() => !studio.data.busy)
+    assert.equal(studio.scene.layers.length, 3)
+    studio.pickLayer(event({ index: 2 }))
     studio.tool(event({ op: 'flip' }))
     studio.tool(event({ op: 'brush' }))
     studio.begin({ touches: [{ x: 100, y: 130 }] })
     studio.move({ touches: [{ x: 120, y: 130 }] })
     studio.end({ touches: [] })
-    assert.equal(studio.p.strokes[0].points.length, 2)
+    assert.equal(studio.scene.strokes[0].points.length, 2)
     studio.tool(event({ op: 'erase' }))
     studio.submit(event({ type: 'draft' }))
     await until(() => !studio.data.busy)
     const draft = (await api.list(roomId))[0]
-    assert.deepEqual(JSON.parse(draft.placement_json), studio.p)
+    const saved = JSON.parse(draft.placement_json)
+    assert.equal(saved.layers.length, 3)
+    assert.deepEqual(
+      saved.layers.map(({ skuVersion, ...layer }) => layer),
+      studio.scene.layers,
+    )
+    assert.ok(saved.layers.every((l) => l.skuVersion === 1))
+    assert.deepEqual(saved.strokes, studio.scene.strokes)
     await studio.start(roomId)
+    assert.deepEqual(studio.scene, saved)
     assert.equal(studio.p.flipX, true)
+    assert.equal(studio.scene.layers[1].flipX, false)
+    if (process.env.TEST_MOBILE_WEB === '1') {
+      const web = require('node:child_process').spawnSync(
+        'python',
+        ['tests/mobile_roundtrip.py', port[1], roomId],
+        { cwd: repo, encoding: 'utf8', timeout: 40000 },
+      )
+      assert.equal(web.status, 0, web.stderr)
+      await studio.start(roomId)
+      saved.selected = 0
+      saved.layers[0].rotation = 15
+      assert.deepEqual(studio.scene, saved)
+    }
     studio.submit(event())
     await until(() => redirect.includes('/pages/records'))
     const taskId = redirect.split('&id=')[1]

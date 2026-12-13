@@ -69,7 +69,20 @@ class StudioTest {
             room,
             sku,
             photo,
-            new Placement(825, 615, 760, 10, true, List.of()),
+            json.valueToTree(
+                Map.of(
+                    "x",
+                    825,
+                    "y",
+                    615,
+                    "width",
+                    760,
+                    "rotation",
+                    10,
+                    "flipX",
+                    true,
+                    "strokes",
+                    List.of())),
             "local",
             Studio.id());
     String id = call(send(R, design), a, 200).get("id").asText();
@@ -106,9 +119,66 @@ class StudioTest {
   }
 
   @Test
+  void rejectInvalidLayersEvenWhenSelectedProductIsValid() throws Exception {
+    var a = session(Auth.DESIGNER);
+    var w = call(get(API + "workspace"), a, 200);
+    var room = w.path("rooms").get(0);
+    String sku = w.path("products").get(0).path("id").asText();
+    var other =
+        call(get(API + "workspace"), session(Auth.samples.get(2)), 200)
+            .path("products")
+            .get(0)
+            .path("id")
+            .asText();
+    var valid = new Layer(sku, null, 300, 300, 300, 0, false);
+    var foreign = new Layer(other, null, 300, 300, 300, 0, false);
+    var stale = new Layer(sku, 99, 300, 300, 300, 0, false);
+    var invalid = new Layer(sku, null, -1, 300, 300, 0, false);
+    for (var layers :
+        List.of(
+            List.<Layer>of(),
+            Collections.nCopies(13, valid),
+            List.of(valid, foreign),
+            List.of(valid, stale),
+            List.of(valid, invalid))) {
+      var d =
+          new Design(
+              room.path("project_id").asText(),
+              room.path("id").asText(),
+              sku,
+              room.path("photo").asText(),
+              json.valueToTree(new Scene(layers, 0, List.of())),
+              "local",
+              Studio.id());
+      call(send(R + "/draft", d), a, layers.contains(foreign) ? 404 : 400);
+    }
+  }
+
+  @Test
+  void paintBackToFront() {
+    var room = new BufferedImage(400, 300, BufferedImage.TYPE_INT_RGB);
+    for (int i = 0; i < 2; i++) {
+      var product = new BufferedImage(100, 100, BufferedImage.TYPE_INT_RGB);
+      var g = product.createGraphics();
+      g.setColor(i == 0 ? java.awt.Color.RED : java.awt.Color.BLUE);
+      g.fillRect(0, 0, 100, 100);
+      g.dispose();
+      GraphicsEngine.compose(
+          room, product, new Layer("sku" + i, 1, 150 + 50 * i, 150, 100, 0, false));
+    }
+    assertEquals(0xffff0000, room.getRGB(125, 150));
+    assertEquals(0xff0000ff, room.getRGB(175, 150));
+    assertEquals(0xff0000ff, room.getRGB(225, 150));
+  }
+
+  @Test
   void boundsAndMask() {
     var dot = new Dot(50, 50);
-    var p = new Placement(50, 50, 50, 0, false, List.of(new StrokePath(14, List.of(dot))));
+    var p =
+        new Scene(
+            List.of(new Layer("chair", 1, 50, 50, 50, 0, false)),
+            0,
+            List.of(new StrokePath(14, List.of(dot))));
     p.validate(100, 100);
     assertThrows(Exception.class, () -> p.validate(10, 10));
     var mask = GraphicsEngine.mask(100, 100, p);

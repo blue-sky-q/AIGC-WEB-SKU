@@ -13,30 +13,6 @@ record Dot(double x, double y) {}
 
 record StrokePath(double size, List<Dot> points) {}
 
-record Placement(
-    double x, double y, double width, double rotation, boolean flipX, List<StrokePath> strokes) {
-  void validate(int w, int h) {
-    check(
-        x >= 0
-            && x <= w
-            && y >= 0
-            && y <= h
-            && width >= w * .04
-            && width <= w * 1.5
-            && Math.abs(rotation) <= 360,
-        "摆放位置或大小无效");
-    check(
-        strokes != null
-            && strokes.size() <= 100
-            && strokes.stream().mapToInt(s -> s.points().size()).sum() <= 12000,
-        "蒙版过大，请精简笔画");
-    for (var s : strokes) {
-      check(s.size() >= 1 && s.size() <= w * .25 && !s.points().isEmpty(), "画笔大小无效");
-      for (var d : s.points()) check(d.x() >= 0 && d.x() <= w && d.y() >= 0 && d.y() <= h, "蒙版越界");
-    }
-  }
-}
-
 final class GraphicsEngine {
   static {
     ImageIO.setUseCache(false);
@@ -69,7 +45,7 @@ final class GraphicsEngine {
     return bytes.toByteArray();
   }
 
-  static BufferedImage mask(int w, int h, Placement p) {
+  static BufferedImage mask(int w, int h, Scene p) {
     var mask = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
     var g = mask.createGraphics();
     g.setColor(Color.WHITE);
@@ -104,7 +80,7 @@ final class GraphicsEngine {
     bg.dispose();
   }
 
-  static void compose(BufferedImage room, BufferedImage product, Placement p, boolean ai) {
+  static void compose(BufferedImage room, BufferedImage product, Layer p) {
     var g = room.createGraphics();
     g.setRenderingHint(
         RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
@@ -131,7 +107,12 @@ final class GraphicsEngine {
     g.scale((p.flipX() ? -1 : 1) * w / product.getWidth(), h / product.getHeight());
     g.translate(-product.getWidth() / 2., -product.getHeight() / 2.);
     g.drawImage(product, 0, 0, null);
-    g.setTransform(original);
+    g.dispose();
+  }
+
+  static void label(BufferedImage room, boolean ai) {
+    var g = room.createGraphics();
+    g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
     int sz = Math.max(11, room.getWidth() / 64);
     g.setFont(new Font("SansSerif", Font.BOLD, sz));
     String label = ai ? "AI GENERATED · HFP" : "HFP · PREVIEW";

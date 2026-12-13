@@ -18,16 +18,23 @@ export type Room = {
   adopted: string
 }
 export type Point = { x: number; y: number }
-export type Placement = Point & {
+export type Layer = Point & {
+  skuId: string
+  skuVersion?: number
   width: number
   rotation: number
   flipX: boolean
+}
+export type Scene = {
+  layers: Layer[]
+  selected: number
   strokes: { size: number; points: Point[] }[]
 }
 export type Task = {
   id: string
   room_id: string
   sku_id: string
+  sku_version: number
   photo: string
   placement_json: string
   status: string

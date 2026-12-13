@@ -1055,3 +1055,58 @@ textarea {
     padding-bottom: 14px;
   }
 }
+.layerBar,
+.layers {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.layerBar {
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.layerBar b {
+  white-space: nowrap;
+  padding-right: 4px;
+}
+.layers {
+  flex: 1;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.layerBar button {
+  height: 34px;
+  padding: 0 8px;
+  gap: 5px;
+  font-size: 12px;
+  border-radius: 7px;
+}
+.layers img {
+  width: 28px;
+  height: 26px;
+  object-fit: contain;
+}
+.layers [aria-pressed='true'] {
+  color: var(--blue);
+  border-color: var(--blue);
+  background: var(--light);
+}
+.info b,
+.entry div {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 690px) {
+  .layerBar {
+    padding: 7px 8px;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .layerBar button {
+    padding: 0 6px;
+  }
+  section {
+    min-height: 535px;
+  }
+}
