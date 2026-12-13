@@ -1,0 +1,49 @@
+<view class="panel state" wx:if="{{error}}">{{error}}<button class="primary" bindtap="reload">重试</button></view>
+<view wx:elif="{{loading}}" class="state">正在加载方案…</view>
+<block wx:elif="{{!task}}">
+  <view class="row spread panel">
+    <view class="grow"><view class="heading cut">{{room.title}}</view><view class="small cut">{{room.project}}</view></view>
+    <button class="{{onlyPending?'selected':''}}" bindtap="filter">{{onlyPending?'显示全部':'待审 '+pending}}</button>
+  </view>
+  <view class="state hint" wx:if="{{onlyPending?!pending:!records.length}}">暂无{{onlyPending?'待审核的':''}}方案</view>
+  <block wx:for="{{records}}" wx:key="id">
+    <view class="panel row" wx:if="{{!onlyPending||item.status==='PENDING'}}" bindtap="show" data-id="{{item.id}}">
+      <view class="grow"><view class="bold cut">{{item.title}}</view>
+      <view class="small">{{item.date}} · {{item.created_by}}</view></view>
+      <text class="tag">{{item.label}}  ›</text>
+    </view>
+  </block>
+</block>
+<block wx:else>
+  <view class="row spread sub"><button class="link" bindtap="show">‹ 全部记录</button><text class="tag">{{task.label}}</text></view>
+  <image class="result" mode="widthFix" src="{{original||!after?before:after}}" bindtap="preview"/>
+  <view wx:if="{{after}}" class="row sub">
+    <button class="grow" bindtouchstart="compare" bindtouchend="compare" bindtouchcancel="compare">{{original?'房间原图':'按住对比原图'}}</button>
+    <button bindtap="save" disabled="{{busy}}">保存到相册</button>
+  </view>
+  <view class="panel">
+    <view class="row">
+      <image class="ref" mode="aspectFit" src="{{reference}}"/>
+      <view class="grow"><view class="bold cut">{{task.title}}</view><view class="small">{{task.created_by}} · {{task.date}}</view></view>
+    </view>
+    <view class="hint">{{task.source}} {{task.duration_ms?' · '+task.duration_ms+' ms':''}} {{task.estimated_cost!=null?' · 预计 ¥'+task.estimated_cost:''}}</view>
+    <view wx:if="{{task.running}}">正在生成，离开页面后可在方案记录中查看。</view>
+    <view wx:if="{{task.status==='DRAFT'}}">上方为原始房间，继续编辑可还原摆放。</view>
+    <view wx:if="{{task.note}}" class="note">{{task.reviewer||'系统'}} · {{task.note}}</view>
+    <view class="hint" wx:if="{{task.photo!==room.photo}}">此版本使用历史底图，无法采用或重新编辑。</view>
+    <block wx:if="{{review}}">
+      <textarea maxlength="300" bindinput="note" value="{{note}}" placeholder="审核意见，退回时必填"/>
+      <view class="row">
+        <button bindtap="decide" data-action="reject" disabled="{{busy}}">退回修改</button>
+        <button class="grow primary" bindtap="decide" data-action="approve" disabled="{{busy||!canEdit}}">通过并采用</button>
+      </view>
+    </block>
+    <block wx:elif="{{canEdit}}">
+      <view class="row">
+        <button class="grow" disabled="{{busy}}" bindtap="edit">继续编辑</button>
+        <button disabled="{{busy||active}}" wx:if="{{after||task.status==='FAILED'}}" class="grow" bindtap="retry">重新生成</button>
+      </view>
+      <button wx:if="{{task.status==='SUCCEEDED'&&task.created_by===user.name}}" class="primary submit" disabled="{{busy}}" bindtap="decide" data-action="submit">提交主管审核</button>
+    </block>
+  </view>
+</block>

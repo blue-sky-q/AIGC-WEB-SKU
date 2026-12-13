@@ -1,0 +1,76 @@
+<view wx:if="{{screen==='loading'}}" class="state">正在打开工作台…</view>
+<view wx:elif="{{screen==='error'}}" class="panel state">
+  <view class="heading">未能打开工作台</view><view class="hint">{{error}}</view>
+  <button class="primary" bindtap="reload">重新加载</button>
+</view>
+<form wx:elif="{{screen==='login'}}" class="panel" bindsubmit="login">
+  <view class="heading">登录好房配</view>
+  <input name="tenant" placeholder="企业名称"/><input name="name" placeholder="账号"/>
+  <input name="password" password placeholder="密码"/>
+  <button class="primary" form-type="submit" loading="{{busy}}">登录</button>
+</form>
+<view wx:else class="studio">
+  <view class="row top">
+    <view class="grow" wx:if="{{room}}">
+      <view class="small cut">{{room.project}} · {{room.building}}</view>
+      <picker range="{{rooms}}" range-key="label" value="{{roomIndex}}" bindchange="switchRoom" disabled="{{busy}}">
+        <view class="heading">{{room.title}} ﹀</view>
+      </picker>
+    </view>
+    <view wx:else class="grow heading">我的空间</view>
+    <button class="link" data-type="room" bindtap="manage">＋ 房间</button>
+    <button class="profile" bindtap="account">{{user.name}} · {{user.manager?'主管':'设计师'}}</button>
+  </view>
+  <view class="board">
+    <canvas type="2d" id="board" bindtouchstart="begin" catchtouchmove="move" bindtouchend="end" bindtouchcancel="end"></canvas>
+    <button wx:if="{{!room}}" class="empty" data-type="room" bindtap="manage">新建项目与房间</button>
+    <button wx:elif="{{!room.photo}}" class="empty" bindtap="photo">拍照或选择房间图</button>
+    <view wx:else class="hold" bindtouchstart="compare" catchtouchend="compare" catchtouchcancel="compare">{{compare?'房间原图':'按住看原图'}}</view>
+  </view>
+  <view class="panel controls">
+    <view class="row spread">
+      <button disabled="{{!canUndo||active}}" data-type="undo" bindtap="step">撤销</button>
+      <button disabled="{{!canRedo||active}}" data-type="redo" bindtap="step">重做</button>
+      <button disabled="{{!sku||active}}" data-op="flip" bindtap="tool">翻转</button>
+      <button disabled="{{!sku||active}}" data-op="rotate" bindtap="tool">旋转</button>
+      <button disabled="{{!sku||active}}" data-op="brush" class="{{mode==='brush'?'selected':''}}" bindtap="tool">{{mode==='brush'?'完成':'蒙版'}}</button>
+      <button disabled="{{!sku||active}}" data-op="remove" bindtap="tool">移除</button>
+    </view>
+    <view class="row detail" wx:if="{{mode==='brush'}}">
+      <text>画笔</text><slider class="grow" min="1" max="18" value="{{brush}}" activeColor="#3168f6" block-size="16" bindchange="brush"/><button bindtap="tool" data-op="erase">清空蒙版</button>
+    </view>
+    <view class="row detail" wx:elif="{{sku}}">
+      <view class="grow"><view class="bold cut">{{sku.title}} · {{sku.code}}</view><view class="small cut">{{sku.spec}}</view></view>
+      <button class="scale" disabled="{{!!active}}" data-op="smaller" bindtap="tool">−</button><button class="scale" disabled="{{!!active}}" data-op="larger" bindtap="tool">＋</button>
+    </view>
+    <view class="hint">{{mode==='brush'?'涂抹要清除的旧家具，完成后选择 AI 引擎':'单指拖动，双指缩放和旋转。效果仅供参考。'}}</view>
+  </view>
+  <view class="panel catalog">
+    <view class="row">
+      <view class="bold">家具库</view>
+      <input class="grow search" value="{{query}}" placeholder="搜索名称或 SKU" bindinput="search"/>
+      <button class="link" data-type="product" bindtap="manage">＋ 商品</button>
+    </view>
+    <scroll-view scroll-x class="ribbon">
+      <text wx:for="{{categories}}" wx:key="*this" class="tab {{item===category?'selected':''}}" data-name="{{item}}" bindtap="category">{{item}}</text>
+    </scroll-view>
+    <scroll-view scroll-x class="ribbon">
+      <view class="tile {{sku.id===item.id?'chosen':''}}" wx:for="{{tiles}}" wx:key="id" data-id="{{item.id}}" bindtap="choose">
+        <image class="thumb" wx:if="{{item.path}}" src="{{item.path}}" mode="aspectFit"/>
+        <view wx:else class="placeholder"></view>
+        <view class="cut">{{item.title}}</view>
+        <view class="small">{{item.code}}</view>
+      </view>
+      <view wx:if="{{!tiles.length}}" class="hint">暂无匹配商品</view>
+    </scroll-view>
+  </view>
+  <view wx:if="{{room}}" class="row spread extras">
+    <button class="link" bindtap="photo" disabled="{{busy||active}}">上传房间图</button>
+    <picker range="{{engineLabels}}" value="{{engineIndex}}" bindchange="engine"><view class="picker">{{engineLabels[engineIndex]}} ﹀</view></picker>
+  </view>
+  <view class="footer row">
+    <button bindtap="records" disabled="{{!room||busy}}" data-id="{{active}}">方案记录</button>
+    <button data-type="draft" disabled="{{!sku||busy||active}}" bindtap="submit">存草稿</button>
+    <button class="primary grow" bindtap="submit" disabled="{{!sku||busy||active}}" loading="{{!!active}}">{{active?'生成中':'生成效果图'}}</button>
+  </view>
+</view>

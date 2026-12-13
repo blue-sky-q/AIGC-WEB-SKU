@@ -1,0 +1,24 @@
+<form class="panel" bindsubmit="save">
+  <block wx:if="{{product}}">
+    <view class="bold">商品信息</view>
+    <input name="title" placeholder="家具名称" maxlength="80"/>
+    <input name="code" placeholder="唯一 SKU 编号" maxlength="40"/>
+    <input name="category" placeholder="分类，如 沙发" maxlength="30"/>
+    <input name="spec" placeholder="颜色、材质、尺寸" maxlength="100"/>
+    <image wx:if="{{file}}" style="width:100%;height:300rpx" src="{{file}}" mode="aspectFit"/>
+    <button bindtap="pick">{{file?'重新选择':'从相册选择商品图'}}</button>
+    <view class="row spread" style="margin-top:24rpx">移除纯白背景<switch color="#3168f6" name="cutout"/></view>
+    <view class="hint">优先选择透明底 PNG，最大 12 MB。去白可能误删浅色细节。</view>
+  </block>
+  <block wx:else>
+    <view class="bold">所属项目</view>
+    <picker range="{{projects}}" range-key="label" value="{{index}}" bindchange="select"><view class="picker">{{projects[index].label}} ﹀</view></picker>
+    <block wx:if="{{index===0}}">
+      <input name="building" maxlength="100" placeholder="房源地址或编号"/>
+      <input name="project" maxlength="80" placeholder="项目名称"/>
+    </block>
+    <input name="room" maxlength="50" placeholder="房间名，如 客厅"/>
+    <view class="hint">创建后可拍照或上传房间照片。请确保已获授权，避开人脸和个人物品。</view>
+  </block>
+  <button class="primary" form-type="submit" loading="{{busy}}" disabled="{{busy}}">{{product?'加入家具库':'创建房间'}}</button>
+</form>

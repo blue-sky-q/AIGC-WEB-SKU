@@ -1,0 +1,11 @@
+{
+  "pages": ["pages/studio/index", "pages/manage/index", "pages/records/index"],
+  "window": {
+    "navigationBarTitleText": "好房配 · 家具试摆",
+    "navigationBarBackgroundColor": "#ffffff",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f3f5fa"
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

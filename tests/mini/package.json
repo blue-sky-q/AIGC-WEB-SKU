@@ -1,0 +1,6 @@
+{
+  "name":"hfp-miniprogram-tests",
+  "private":true,
+  "scripts":{"test":"node --test *.test.js"},
+  "devDependencies":{"@napi-rs/canvas":"0.1.80","miniprogram-compiler":"0.2.3"}
+}

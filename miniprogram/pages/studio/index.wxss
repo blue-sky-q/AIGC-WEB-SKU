@@ -1,0 +1,128 @@
+.studio {
+  padding-bottom: 130rpx;
+}
+.top {
+  padding: 14rpx 26rpx 20rpx;
+  background: white;
+  gap: 8rpx;
+}
+.profile {
+  font-size: 23rpx;
+  border: 0;
+  color: #3168f6;
+  background: #edf3ff;
+  min-height: 58rpx;
+  padding: 0 15rpx;
+}
+.board {
+  height: 500rpx;
+  width: 100%;
+  background: #e4eaf2;
+  position: relative;
+}
+#board {
+  height: 100%;
+  width: 100%;
+  display: block;
+}
+.empty {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  color: #3168f6;
+}
+.hold {
+  position: absolute;
+  left: 22rpx;
+  bottom: 18rpx;
+  color: white;
+  background: rgba(20, 31, 51, 0.65);
+  font-size: 23rpx;
+  border-radius: 14rpx;
+  padding: 14rpx 22rpx;
+}
+.controls {
+  margin: 0;
+  border-radius: 0 0 24rpx 24rpx;
+  padding: 10rpx 24rpx 20rpx;
+}
+.controls button {
+  padding: 0 13rpx;
+  border: 0;
+  background: transparent;
+}
+.controls .selected {
+  background: #eaf1ff;
+  color: #3168f6;
+}
+.controls .spread {
+  gap: 0;
+}
+.controls .detail {
+  padding: 18rpx 0 0;
+  border-top: 1px solid #eef0f6;
+}
+.controls .scale {
+  font-size: 34rpx;
+  width: 66rpx;
+  min-height: 66rpx;
+  background: #f0f4fc;
+}
+.controls .hint {
+  margin: 8rpx 0 0;
+}
+.catalog {
+  padding: 13rpx 20rpx 22rpx;
+}
+.search {
+  margin: 0 0 0 10rpx;
+  height: 64rpx;
+}
+.ribbon {
+  white-space: nowrap;
+  width: 100%;
+}
+.tab {
+  display: inline-block;
+  font-size: 26rpx;
+  padding: 10rpx 22rpx;
+  border-radius: 14rpx;
+  margin: 10rpx 6rpx 18rpx 0;
+}
+.tile {
+  display: inline-block;
+  background: white;
+  border: 2rpx solid #e8ebf2;
+  border-radius: 18rpx;
+  width: 215rpx;
+  padding: 12rpx;
+  margin-right: 14rpx;
+  font-size: 25rpx;
+  vertical-align: top;
+}
+.thumb,
+.placeholder {
+  width: 100%;
+  height: 122rpx;
+  display: block;
+  background: #f7f8fa;
+  border-radius: 12rpx;
+  margin-bottom: 10rpx;
+}
+.tile.chosen {
+  color: #3168f6;
+  background: #f6f9ff;
+  border-color: #3168f6;
+}
+.extras {
+  padding: 0 30rpx;
+}
+.extras .picker {
+  background: white;
+  margin: 0;
+  max-width: 400rpx;
+  height: 70rpx;
+  line-height: 70rpx;
+  font-size: 25rpx;
+}

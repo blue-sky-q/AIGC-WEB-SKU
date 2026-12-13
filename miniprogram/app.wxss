@@ -1,0 +1,138 @@
+page {
+  background: #f3f5fa;
+  color: #192b47;
+  font-size: 28rpx;
+  line-height: 1.55;
+  padding-bottom: calc(32rpx + env(safe-area-inset-bottom));
+}
+view,
+button,
+input,
+textarea,
+scroll-view {
+  box-sizing: border-box;
+}
+button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  border: 1px solid #e3e8f2;
+  color: #344966;
+  font-size: 26rpx;
+  font-weight: 500;
+  line-height: 1.4;
+  border-radius: 16rpx;
+  margin: 0;
+  padding: 0 24rpx;
+  min-height: 78rpx;
+  white-space: nowrap;
+}
+button::after {
+  border: 0;
+}
+button.primary {
+  background: #3168f6;
+  border-color: #3168f6;
+  color: white;
+}
+button.link {
+  background: transparent;
+  border: 0;
+  color: #3168f6;
+  padding: 0 10rpx;
+}
+button[disabled] {
+  opacity: 0.44;
+}
+button.button-hover {
+  opacity: 0.7;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+}
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+.spread {
+  justify-content: space-between;
+}
+.cut {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.heading {
+  font-size: 36rpx;
+  font-weight: 700;
+}
+.bold {
+  font-weight: 600;
+  font-size: 30rpx;
+}
+.hint,
+.small {
+  color: #70819a;
+  font-size: 23rpx;
+  font-weight: 400;
+}
+.hint {
+  margin: 16rpx 0;
+}
+.panel {
+  display: block;
+  border-radius: 24rpx;
+  background: white;
+  margin: 20rpx 24rpx;
+  padding: 26rpx;
+  box-shadow: 0 4rpx 16rpx rgba(26, 49, 88, 0.035);
+}
+.state {
+  text-align: center;
+  padding: 90rpx 32rpx;
+}
+input,
+textarea,
+.picker {
+  width: 100%;
+  background: #f3f6fb;
+  border-radius: 14rpx;
+  padding: 0 20rpx;
+  margin: 18rpx 0;
+  height: 84rpx;
+  font-size: 27rpx;
+}
+textarea {
+  height: 156rpx;
+  padding: 18rpx;
+}
+.picker {
+  line-height: 84rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.footer {
+  position: fixed;
+  z-index: 3;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: white;
+  border-top: 1px solid #e5eaf2;
+  padding: 18rpx 24rpx calc(18rpx + env(safe-area-inset-bottom));
+}
+.footer button {
+  min-height: 86rpx;
+}
+.selected {
+  background: #eaf1ff;
+  color: #245eed;
+}
+.row button {
+  width: auto;
+  max-width: 100%;
+}

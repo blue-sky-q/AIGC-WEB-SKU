@@ -6,3 +6,6 @@ data/
 *.log
 failure.png
 result.png
+
+tests/mini/node_modules/
+miniprogram/project.private.config.json

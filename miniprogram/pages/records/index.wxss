@@ -1,0 +1,30 @@
+.tag {
+  font-size: 25rpx;
+  color: #3168f6;
+  background: #eaf1ff;
+  border-radius: 12rpx;
+  padding: 8rpx 16rpx;
+}
+.result {
+  width: 100%;
+  display: block;
+}
+.ref {
+  width: 132rpx;
+  height: 100rpx;
+  background: #f7f8fa;
+  border-radius: 14rpx;
+}
+.sub {
+  margin: 18rpx 24rpx;
+}
+.note {
+  margin: 20rpx 0;
+  padding: 20rpx;
+  background: #f4f7fd;
+  border-radius: 14rpx;
+  word-break: break-all;
+}
+.submit {
+  margin-top: 20rpx;
+}

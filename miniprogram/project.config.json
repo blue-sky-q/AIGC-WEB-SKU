@@ -1,0 +1,13 @@
+{
+  "description": "好房配 · 家具试摆",
+  "appid": "touristappid",
+  "projectname": "hfp-studio",
+  "compileType": "miniprogram",
+  "miniprogramRoot": "./",
+  "setting": {
+    "es6": true,
+    "postcss": true,
+    "minified": true,
+    "urlCheck": true
+  }
+}
