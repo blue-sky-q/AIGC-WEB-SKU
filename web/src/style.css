@@ -347,6 +347,7 @@ aside {
   white-space: normal;
 }
 .thumb {
+  min-height: 54px;
   background: #f7f7f7;
   position: relative;
   display: grid;
@@ -363,6 +364,7 @@ aside {
 }
 .tile b,
 .tile small {
+  flex-shrink: 0;
   margin-left: 11px;
 }
 .tile b {
@@ -385,6 +387,7 @@ aside {
   background: #f7faff;
 }
 .chosen .thumb {
+  min-height: 54px;
   background: #f1f6ff;
 }
 .thumb span {
@@ -1108,5 +1111,72 @@ textarea {
   }
   section {
     min-height: 535px;
+  }
+}
+.viewTag {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 1px 6px;
+  color: #2157cb;
+  font-size: 11px;
+  background: #e5edff;
+  border-radius: 6px;
+}
+.angleRow,
+.angleRow label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.angleRow {
+  padding: 4px 16px;
+  justify-content: space-between;
+  color: #485874;
+  border-bottom: 1px solid var(--line);
+}
+.angleRow strong {
+  font-weight: 600;
+  color: #315da7;
+}
+.angleRow output {
+  width: 38px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.angleRow button {
+  color: var(--blue);
+  font-size: 12px;
+}
+.angleRow input[type='range'] {
+  height: 26px;
+}
+@media (max-width: 760px) {
+  .angleRow {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0 8px;
+    padding: 0 11px 5px;
+  }
+  .angleRow label {
+    font-size: 12px;
+    gap: 6px;
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 50px 1fr 40px;
+  }
+  .angleRow input[type='range'] {
+    width: 100%;
+    margin: 0;
+  }
+  .angleRow button {
+    grid-column: 2;
+    grid-row: 1;
+    height: 30px;
+  }
+  .layout section {
+    min-height: 595px;
   }
 }

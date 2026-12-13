@@ -103,6 +103,16 @@ async function logout() {
     clear()
   }
 }
+function view(layer) {
+  const path =
+    '/products/' +
+    encodeURIComponent(layer.skuId) +
+    '/view?yaw=' +
+    (layer.yaw || 0) +
+    '&pitch=' +
+    (layer.pitch || 0)
+  return send(path, 'GET', null, null, true)
+}
 function asset(id) {
   if (!id) return Promise.reject(new Error('图片不存在'))
   if (!files.has(id)) {
@@ -125,4 +135,16 @@ function requestKey() {
   )
 }
 const list = (roomId) => get(renders + '?roomId=' + encodeURIComponent(roomId))
-module.exports = { get, post, upload, session, login, logout, asset, list, renders, requestKey }
+module.exports = {
+  get,
+  post,
+  upload,
+  session,
+  login,
+  logout,
+  asset,
+  view,
+  list,
+  renders,
+  requestKey,
+}

@@ -103,7 +103,7 @@ test(
   'native editor to Spring: session, upload, draft, render, compare, reviewer, isolation',
   { timeout: 85000 },
   async (t) => {
-    const jar = path.join(repo, 'target/studio-1.1.0-SNAPSHOT.jar')
+    const jar = path.join(repo, 'target/studio-1.2.0-SNAPSHOT.jar')
     assert.ok(fs.existsSync(jar), 'Build the backend with mvn package first')
     const server = spawn(
       'java',
@@ -175,6 +175,22 @@ test(
     await until(() => !studio.data.busy)
     assert.equal(studio.scene.layers.length, 3)
     studio.pickLayer(event({ index: 2 }))
+    const setAngle = (axis, value) => studio.angle({ ...event({ axis }), detail: { value } })
+    await setAngle('yaw', 25)
+    assert.equal(studio.scene.layers[1].yaw, 0)
+    assert.equal(studio.scene.layers[2].yaw, 25)
+    const chair = studio.items.find((i) => i.code === 'CHR-360')
+    assert.equal(chair.frames, 72)
+    await studio.select(chair.id)
+    await setAngle('yaw', 90)
+    await setAngle('pitch', 12)
+    await studio.select(chair.id)
+    await setAngle('yaw', -135)
+    assert.equal(studio.scene.layers[3].yaw, 90)
+    assert.equal(studio.scene.layers[4].yaw, -135)
+    assert.ok(studio.images.has(chair.id + ':90:12'))
+    assert.ok(studio.images.has(chair.id + ':-135:0'))
+    studio.pickLayer(event({ index: 2 }))
     studio.tool(event({ op: 'flip' }))
     studio.tool(event({ op: 'brush' }))
     studio.begin({ touches: [{ x: 100, y: 130 }] })
@@ -186,7 +202,7 @@ test(
     await until(() => !studio.data.busy)
     const draft = (await api.list(roomId))[0]
     const saved = JSON.parse(draft.placement_json)
-    assert.equal(saved.layers.length, 3)
+    assert.equal(saved.layers.length, 5)
     assert.deepEqual(
       saved.layers.map(({ skuVersion, ...layer }) => layer),
       studio.scene.layers,
@@ -207,6 +223,7 @@ test(
       await studio.start(roomId)
       saved.selected = 0
       saved.layers[0].rotation = 15
+      saved.layers[0].pitch = 8
       assert.deepEqual(studio.scene, saved)
     }
     studio.submit(event())

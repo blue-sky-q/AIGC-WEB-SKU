@@ -132,3 +132,10 @@
 .stack .tab {margin:10rpx 0; padding:12rpx 18rpx}
 .stack button {padding:0 8rpx; color:#3168f6}
 .stack button[disabled] {color:#afb9cc}
+
+.angles {border-top:1px solid #eef0f6;padding-bottom:10rpx;color:#455673;font-size:24rpx}
+.angles .row {min-height:60rpx}
+.angles .row:not(.spread) text {width:82rpx;text-align:right}
+.angles .spread {color:#315da7}
+.angles .spread button {min-height:54rpx;font-size:24rpx}
+.angles slider {margin:0 20rpx}

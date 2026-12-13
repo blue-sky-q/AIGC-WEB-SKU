@@ -86,6 +86,23 @@ with sync_playwright() as pw:
   click('生成效果图');l('.reveal').wait_for()
   click('重新生成');l('.reveal').wait_for()
   print('regenerated')
+  l('[title=关闭]').click()
+  l('.tile').filter(has_text='琥珀木扶手椅').click()
+  yaw=page.get_by_label('左右转向',exact=True)
+  pitch=page.get_by_label('俯仰',exact=True)
+  for angle in (90,180,-45):
+   yaw.fill(str(angle))
+   l('.bar button:nth-last-child(2):enabled').wait_for()
+   assert 'yaw='+str(angle)+'&' in l('.mini img').get_attribute('src')
+  pitch.fill('12')
+  click('保存草稿')
+  page.get_by_text('草稿已保存到当前房间').wait_for()
+  page.reload()
+  l('.selection').wait_for()
+  assert yaw.input_value()=='-45' and pitch.input_value()=='12'
+  click('角度归零')
+  assert yaw.input_value()=='0' and pitch.input_value()=='0'
+  print('turntable angles restored and reset')
  except:
   print(page.locator('body').inner_text()[-600:])
   page.screenshot(path='./failure.png')

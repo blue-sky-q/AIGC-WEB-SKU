@@ -5,6 +5,8 @@ const geo = require('../../lib/placement')
 Page({
   data: {
     screen: 'loading',
+    yaw: 0,
+    pitch: 0,
     labels: [],
     selected: 0,
     busy: false,
@@ -193,8 +195,8 @@ Page({
         })
     })
   },
-  async image(id) {
-    const path = await api.asset(id)
+  async image(id, layer) {
+    const path = await (layer && (layer.yaw || layer.pitch) ? api.view(layer) : api.asset(id))
     return new Promise((resolve, reject) => {
       const im = this.canvas.createImage()
       const timer = setTimeout(() => reject(new Error('图片读取超时，请重试')), 15000)
@@ -281,12 +283,14 @@ Page({
   },
   async applyScene(scene, reload = false) {
     const images = new Map()
-    for (const { skuId } of scene.layers) {
-      if (images.has(skuId)) continue
+    for (const layer of scene.layers) {
+      const { skuId } = layer,
+        key = geo.viewKey(layer)
+      if (images.has(key)) continue
       const sku = this.items.find((i) => i.id === skuId)
       if (!sku) throw new Error('商品已不可用')
-      const image = !reload && this.images.get(skuId)
-      images.set(skuId, image || (await this.image(sku.image)))
+      const image = !reload && this.images.get(key)
+      images.set(key, image || (await this.image(sku.image, layer)))
     }
     this.images = images
     this.scene = scene
@@ -299,6 +303,8 @@ Page({
     const products = this.scene.layers.map((l) => this.items.find((i) => i.id === l.skuId))
     this.setData({
       sku: products[index] || null,
+      yaw: (this.p && this.p.yaw) || 0,
+      pitch: (this.p && this.p.pitch) || 0,
       labels: products.map((i, n) => n + 1 + ' · ' + i.title),
       selected: index,
       mode: 'move',
@@ -318,7 +324,9 @@ Page({
     const image = this.images.get(id) || (await this.image(sku.image))
     if (save) this.checkpoint()
     this.images.set(id, image)
-    layers.push({ ...geo.initial(sku.category, this.view, layers.length), skuId: id })
+    const layer = { ...geo.initial(sku.category, this.view, layers.length), skuId: id }
+    if (sku.frames) layer.width = this.view.w * 0.32
+    layers.push(layer)
     this.focusLayer(layers.length - 1)
   },
   choose(e) {
@@ -360,7 +368,8 @@ Page({
     const { layers, selected } = this.scene
     if (op === 'remove') {
       const [removed] = layers.splice(selected, 1)
-      if (!layers.some((l) => l.skuId === removed.skuId)) this.images.delete(removed.skuId)
+      const key = geo.viewKey(removed)
+      if (!layers.some((l) => geo.viewKey(l) === key)) this.images.delete(key)
       return this.focusLayer(Math.max(0, Math.min(selected, layers.length - 1)))
     }
     if (op === 'front' || op === 'back') {
@@ -377,6 +386,34 @@ Page({
         Math.min(1.5 * this.view.w, this.p.width * (op === 'larger' ? 1.1 : 1 / 1.1)),
       )
     this.paint()
+  },
+  angle(e) {
+    if (!this.p || this.data.active || this.drag || this.data.mode !== 'move') return
+    const axis = e.currentTarget.dataset.axis
+    return this.run(async () => {
+      const next = { ...this.p }
+      if (axis === 'reset') {
+        next.yaw = 0
+        next.pitch = 0
+      } else if (axis === 'yaw' || axis === 'pitch') next[axis] = Number(e.detail.value)
+      else return
+      const key = geo.viewKey(next),
+        previous = geo.viewKey(this.p)
+      if (key === previous) return
+      try {
+        const image = this.images.get(key) || (await this.image(this.data.sku.image, next))
+        if (this.closed) return
+        this.checkpoint()
+        this.scene.layers[this.scene.selected] = next
+        this.images.set(key, image)
+        if (!this.scene.layers.some((l) => geo.viewKey(l) === previous))
+          this.images.delete(previous)
+        this.focusLayer(this.scene.selected)
+      } catch (error) {
+        this.setData({ yaw: this.p.yaw || 0, pitch: this.p.pitch || 0 })
+        throw error
+      }
+    })
   },
   brush(e) {
     this.setData({ brush: e.detail.value })

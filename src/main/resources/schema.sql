@@ -24,3 +24,8 @@ CREATE TABLE IF NOT EXISTS ai_render_task (
  reviewer varchar(60), reviewed_at bigint, UNIQUE(tenant,created_by,request_key)
 );
 CREATE TABLE IF NOT EXISTS quota_lock (tenant varchar(50) PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS product_view (
+ product_id varchar(36) NOT NULL, tenant varchar(50) NOT NULL,
+ yaw int NOT NULL, pitch int NOT NULL, image varchar(36) NOT NULL,
+ PRIMARY KEY(product_id, yaw, pitch)
+);

@@ -85,9 +85,10 @@ class StudioTest {
                     List.of())),
             "local",
             Studio.id());
+    int before = call(get(R + "?roomId=" + room), a, 200).size();
     String id = call(send(R, design), a, 200).get("id").asText();
     assertEquals(id, call(send(R, design), a, 200).get("id").asText());
-    assertEquals(1, call(get(R + "?roomId=" + room), a, 200).size());
+    assertEquals(before + 1, call(get(R + "?roomId=" + room), a, 200).size());
     call(get(API + "assets/" + photo), foreign, 404);
     call(get(R + "/" + id), foreign, 404);
     call(get(R + "/" + id), session(new User(Auth.DESIGNER.tenant(), "别的设计师", false)), 404);
@@ -169,6 +170,63 @@ class StudioTest {
     assertEquals(0xffff0000, room.getRGB(125, 150));
     assertEquals(0xff0000ff, room.getRGB(175, 150));
     assertEquals(0xff0000ff, room.getRGB(225, 150));
+  }
+
+  @Test
+  void angleViewsAreDistinctAndTenantScoped() throws Exception {
+    var a = session(Auth.DESIGNER);
+    var w = call(get(API + "workspace"), a, 200);
+    JsonNode chair = null;
+    for (var product : w.path("products"))
+      if (product.path("code").asText().equals("CHR-360")) chair = product;
+    assertNotNull(chair);
+    assertEquals(72, chair.path("frames").asInt());
+    String path = API + "products/" + chair.path("id").asText() + "/view?yaw=";
+    var seen = new HashSet<Integer>();
+    for (String args : List.of("0&pitch=0", "90&pitch=0", "180&pitch=0", "90&pitch=12")) {
+      byte[] png =
+          mvc.perform(get(path + args).session(a))
+              .andExpect(status().isOk())
+              .andReturn()
+              .getResponse()
+              .getContentAsByteArray();
+      assertTrue(seen.add(Arrays.hashCode(png)));
+    }
+    call(get(path + "14&pitch=0"), a, 400);
+    call(get(path + "90&pitch=0"), session(Auth.samples.get(2)), 404);
+    var room = w.path("rooms").get(0);
+    var id = chair.path("id").asText();
+    var layers =
+        List.of(
+            new Layer(id, 1, 400, 500, 300, 15, true, 90, 12),
+            new Layer(id, 1, 700, 500, 300, 0, false, -135, -12));
+    var d =
+        new Design(
+            room.path("project_id").asText(),
+            room.path("id").asText(),
+            id,
+            room.path("photo").asText(),
+            json.valueToTree(new Scene(layers, 0, List.of())),
+            "local",
+            Studio.id());
+    var draft = call(send(R + "/draft", d), a, 200);
+    assertEquals(
+        layers, json.readValue(draft.path("placement_json").asText(), Scene.class).layers());
+  }
+
+  @Test
+  void photoProjectionIsBoundedAndReversibleAtZero() {
+    var img = new BufferedImage(200, 100, BufferedImage.TYPE_INT_ARGB);
+    var g = img.createGraphics();
+    g.setColor(java.awt.Color.RED);
+    g.fillRect(0, 0, 200, 100);
+    g.dispose();
+    assertSame(img, Angles.project(img, 0, 0));
+    var tilted = Angles.project(img, 40, 10);
+    assertEquals(0, tilted.getRGB(0, 0));
+    assertEquals(0xffff0000, tilted.getRGB(tilted.getWidth() / 2, tilted.getHeight() / 2));
+    assertThrows(Exception.class, () -> Angles.project(img, 46, 0));
+    assertThrows(Exception.class, () -> Angles.project(img, 0, -31));
   }
 
   @Test

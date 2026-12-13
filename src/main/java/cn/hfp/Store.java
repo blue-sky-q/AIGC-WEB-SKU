@@ -2,6 +2,7 @@ package cn.hfp;
 
 import static cn.hfp.Studio.*;
 
+import java.awt.image.BufferedImage;
 import java.io.*;
 import java.nio.file.*;
 import java.util.*;
@@ -125,30 +126,124 @@ public class Store {
     return Map.of("id", aid);
   }
 
-  @PostMapping("/products")
-  @Transactional
-  public String upload(
+  static final String PRODUCT_SQL =
+      "select p.*, (select count(*) from product_view v where v.product_id=p.id and"
+          + " v.tenant=p.tenant) as frames from product p where p.tenant=?";
+
+  Map<String, Object> product(String tenant, String id) {
+    return one(PRODUCT_SQL + " and p.id=?", tenant, id);
+  }
+
+  static boolean multi(Map<String, Object> sku) {
+    return ((Number) sku.get("frames")).intValue() > 0;
+  }
+
+  private byte[] viewBytes(String tenant, Map<String, Object> sku, double yaw, double pitch) {
+    boolean multiple = multi(sku);
+    Angles.validate(multiple, yaw, pitch);
+    var image = (String) sku.get("image");
+    if (multiple && (yaw != 0 || pitch != 0)) {
+      image =
+          (String)
+              one(
+                      "select image from product_view where tenant=? and product_id=? and yaw=? and"
+                          + " pitch=?",
+                      tenant,
+                      sku.get("id"),
+                      yaw == 180 ? -180 : (int) yaw,
+                      (int) pitch)
+                  .get("image");
+    }
+    return bytes(tenant, image);
+  }
+
+  BufferedImage view(String tenant, Map<String, Object> sku, double yaw, double pitch) {
+    var im = GraphicsEngine.decode(viewBytes(tenant, sku, yaw, pitch));
+    return multi(sku) ? im : Angles.project(im, yaw, pitch);
+  }
+
+  @GetMapping("/products/{id}/view")
+  ResponseEntity<byte[]> view(
       @SessionAttribute User user,
-      @RequestParam MultipartFile file,
-      @RequestParam(defaultValue = "false") boolean cutout,
-      @ModelAttribute Product product)
+      @PathVariable String id,
+      @RequestParam int yaw,
+      @RequestParam int pitch)
       throws IOException {
-    var im = GraphicsEngine.decode(file.getBytes());
-    if (cutout) im = WhiteBackground.remove(im);
+    var sku = product(user.tenant(), id);
+    return ResponseEntity.ok()
+        .contentType(MediaType.IMAGE_PNG)
+        .body(
+            multi(sku)
+                ? viewBytes(user.tenant(), sku, yaw, pitch)
+                : GraphicsEngine.png(view(user.tenant(), sku, yaw, pitch)));
+  }
+
+  static void checkProduct(BufferedImage im) {
     check(im.getColorModel().hasAlpha(), "请使用透明底 PNG 商品图");
     boolean clear = false, solid = false;
-    for (int y = 0; y < im.getHeight(); y++)
+    for (int y = 0; y < im.getHeight(); y++) {
       for (int x = 0; x < im.getWidth(); x++) {
         int a = im.getRGB(x, y) >>> 24;
         clear |= a < 10;
         solid |= a > 200;
+        if (clear && solid) return;
       }
-    check(clear && solid, "请使用包含透明背景及商品主体的 PNG");
+    }
+    throw error(400, "每张商品图都需要透明背景及商品主体");
+  }
+
+  String addViews(
+      String tenant, String code, String title, String category, String spec, BufferedImage sheet)
+      throws IOException {
+    int n = sheet.getWidth() / 8;
+    check(
+        n >= 64 && sheet.getWidth() == 8 * n && sheet.getHeight() == 9 * n,
+        "请使用 8 列 × 9 行的 72 张正方形透明底视图");
+    String id = null;
+    for (int i = 0; i < 72; i++) {
+      var frame = sheet.getSubimage(i % 8 * n, i / 8 * n, n, n);
+      checkProduct(frame);
+      var pixels = GraphicsEngine.png(frame);
+      if (i == 0) id = addProduct(tenant, code, title, category, spec, pixels);
+      var aid =
+          i == 0 ? product(tenant, id).get("image") : asset(tenant, null, "image/png", pixels);
+      db.update(
+          "insert into product_view(product_id,tenant,yaw,pitch,image) values(?,?,?,?,?)",
+          id,
+          tenant,
+          Angles.yaw(i),
+          Angles.pitch(i),
+          aid);
+    }
+    return id;
+  }
+
+  @PostMapping("/products")
+  @Transactional(rollbackFor = IOException.class)
+  public String upload(
+      @SessionAttribute User user,
+      @RequestParam MultipartFile file,
+      @RequestParam(defaultValue = "false") boolean cutout,
+      @RequestParam(defaultValue = "false") boolean turntable,
+      @ModelAttribute Product product)
+      throws IOException {
+    var im = GraphicsEngine.decode(file.getBytes());
+    check(!(turntable && cutout), "多视角图集请先去底，不能裁边");
+    if (cutout) im = WhiteBackground.remove(im);
+    checkProduct(im);
     String code = field(product.code(), 40);
     check(
         db.queryForList("select id from product where tenant=? and code=?", user.tenant(), code)
             .isEmpty(),
         "SKU 编号已存在");
+    if (turntable)
+      return addViews(
+          user.tenant(),
+          code,
+          field(product.title(), 80),
+          field(product.category(), 30),
+          field(product.spec(), 100),
+          im);
     return addProduct(
         user.tenant(),
         code,
@@ -189,6 +284,13 @@ public class Store {
         "update room set photo=? where id=?",
         asset(tenant, rid, "image/jpeg", sample("room.jpg")),
         rid);
+    addViews(
+        tenant,
+        "CHR-360",
+        "琥珀木扶手椅",
+        "单椅",
+        "肉桂色｜胡桃木｜86×83×90cm",
+        GraphicsEngine.decode(sample("chair360.png")));
     String[] items = {
       "SFA-001 云朵三人沙发 沙发 奶油白｜羊羔绒｜220×96×78cm",
       "SFA-002 复古真皮沙发 沙发 焦糖棕｜牛皮｜216×92×80cm",
@@ -221,7 +323,8 @@ public class Store {
             user.manager()),
         "products",
         db.queryForList(
-            "select * from product where tenant=? order by case category when '沙发' then 1 when '单椅'"
+            PRODUCT_SQL
+                + " order by case category when '沙发' then 1 when '单椅'"
                 + " then 2 when '茶几' then 3 else 4 end,code",
             user.tenant()),
         "engines",

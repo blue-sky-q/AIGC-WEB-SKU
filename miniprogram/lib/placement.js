@@ -17,6 +17,8 @@ function initial(category, v, n = 0) {
     y: v.h * ([0.624, 0.7, 0.7, 0.82][n % 4] - Math.floor(n / 4) * 0.15),
     width: fraction * v.w,
     rotation: 0,
+    yaw: 0,
+    pitch: 0,
     flipX: false,
   }
 }
@@ -43,10 +45,13 @@ function readScene(task) {
     strokes,
   }
 }
+function viewKey(l) {
+  return l.yaw || l.pitch ? [l.skuId, l.yaw || 0, l.pitch || 0].join(':') : l.skuId
+}
 function hit(pt, scene, images) {
   const { layers, selected } = scene
   function inside(l) {
-    const im = images.get(l.skuId)
+    const im = images.get(viewKey(l))
     const a = (l.rotation * Math.PI) / 180,
       x = pt.x - l.x,
       y = pt.y - l.y
@@ -80,9 +85,9 @@ function paint(ctx, v, room, images, scene, mode, original) {
       ctx.stroke()
     }
   } else if (!original && scene.layers.length) {
-    for (const layer of scene.layers) draw(ctx, k, images.get(layer.skuId), layer, false)
+    for (const layer of scene.layers) draw(ctx, k, images.get(viewKey(layer)), layer, false)
     const selected = scene.layers[scene.selected]
-    draw(ctx, k, images.get(selected.skuId), selected, true)
+    draw(ctx, k, images.get(viewKey(selected)), selected, true)
   }
   ctx.restore()
 }
@@ -120,4 +125,4 @@ function draw(ctx, k, sku, p, outline) {
   }
   ctx.restore()
 }
-module.exports = { readScene, hit, fit, point, initial, transform, paint, dist }
+module.exports = { viewKey, readScene, hit, fit, point, initial, transform, paint, dist }

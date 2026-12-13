@@ -21,6 +21,9 @@ Page({
   select(e) {
     this.setData({ index: Number(e.detail.value) })
   },
+  format(e) {
+    this.setData({ turntable: e.detail.value })
+  },
   pick() {
     ui.run(this, async () => this.setData({ file: await ui.pick(false) }))
   },
@@ -28,13 +31,14 @@ Page({
     const fields = e.detail.value
     ui.run(this, async () => {
       for (const k of Object.keys(fields)) {
-        if (k === 'cutout') continue
+        if (k === 'cutout' || k === 'turntable') continue
         fields[k] = fields[k].trim()
         if (!fields[k]) throw new Error('请填写完整信息')
       }
       if (this.data.product) {
         if (!this.data.file) throw new Error('请选择商品图')
-        fields.cutout = String(!!fields.cutout)
+        fields.cutout = String(!fields.turntable && !!fields.cutout)
+        fields.turntable = String(!!fields.turntable)
         const product = await api.upload('/products', this.data.file, fields)
         ui.returnToStudio({ product })
       } else {

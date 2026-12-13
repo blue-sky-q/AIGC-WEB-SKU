@@ -63,6 +63,7 @@ const users = ref<User[]>([]),
 const rid = ref(''),
   room = computed(() => rooms.value.find((r) => r.id === rid.value)),
   versions = ref<Task[]>([])
+const turntable = ref(false)
 const downloads = ref(false),
   dialog = ref(''),
   busy = ref(false),
@@ -191,7 +192,7 @@ async function background(draft?: Task) {
   future.value = []
   provider.value = 'local'
   if (!room.value?.photo) return
-  const image = await load(room.value.photo)
+  const image = await load(asset(room.value.photo))
   bg.value = image
   if (draft) restore(draft)
   else if (items.value.length) choose(items.value[0], undefined, false)
@@ -264,9 +265,9 @@ const emptyScene = (): Scene => ({ layers: [], selected: 0, strokes: [] })
 const scene = ref(emptyScene()),
   p = computed(() => scene.value.layers[scene.value.selected]),
   sku = computed(() => product(p.value?.skuId)),
-  images = ref(new Map<string, HTMLImageElement>())
+  images = ref(new Map<Layer, HTMLImageElement>())
 const bg = ref<HTMLImageElement>(),
-  fg = computed(() => images.value.get(p.value?.skuId)),
+  fg = computed(() => images.value.get(p.value)),
   canvas = ref<HTMLCanvasElement>(),
   stage = ref<HTMLElement>(),
   editor = ref<HTMLElement>()
@@ -300,7 +301,8 @@ const selection = computed(() => {
   }
 })
 const standard = (item: Product) =>
-  W.value * ({ 沙发: 0.57, 单椅: 0.25, 茶几: 0.34, 边柜: 0.43 }[item.category] || 0.4)
+  W.value *
+  (item.frames ? 0.32 : { 沙发: 0.57, 单椅: 0.25, 茶几: 0.34, 边柜: 0.43 }[item.category] || 0.4)
 const percent = computed(() =>
   sku.value && p.value ? Math.round((p.value.width / standard(sku.value)) * 100) : 100,
 )
@@ -322,6 +324,10 @@ function step(undo = true) {
 function change(kind: string) {
   if (!p.value) return
   checkpoint()
+  if (kind === 'angles') {
+    p.value.yaw = 0
+    p.value.pitch = 0
+  }
   if (kind === 'flip') p.value.flipX = !p.value.flipX
   if (kind === 'rotate') p.value.rotation = (p.value.rotation + 15) % 360
   const { layers, selected } = scene.value
@@ -370,13 +376,15 @@ function choose(item: Product, at?: Point, save = true) {
     y: at?.y ?? H.value * ([0.624, 0.7, 0.7, 0.82][n % 4] - Math.floor(n / 4) * 0.15),
     width: standard(item),
     rotation: 0,
+    yaw: 0,
+    pitch: 0,
     flipX: false,
   })
   selectLayer(n)
 }
-async function load(id: string) {
+async function load(src: string) {
   const im = new Image()
-  im.src = asset(id)
+  im.src = src
   let timer = 0
   try {
     await Promise.race([
@@ -392,22 +400,57 @@ async function load(id: string) {
     window.clearTimeout(timer)
   }
 }
-const loading = new Set<string>()
+function viewSrc(l: Layer) {
+  if (!l.yaw && !l.pitch) return asset(product(l.skuId)?.image || '')
+  return '/api/v1/products/' + l.skuId + '/view?yaw=' + (l.yaw || 0) + '&pitch=' + (l.pitch || 0)
+}
+const viewsPending = computed(() =>
+  scene.value.layers.some((l) => images.value.get(l)?.getAttribute('src') !== viewSrc(l)),
+)
+const reloadViews = ref(0),
+  viewError = ref(false)
+const axes = computed(() => [
+  {
+    key: 'yaw' as const,
+    label: '左右转向',
+    max: sku.value?.frames ? 180 : 45,
+    step: sku.value?.frames ? 15 : 1,
+  },
+  {
+    key: 'pitch' as const,
+    label: '俯仰',
+    max: sku.value?.frames ? 12 : 30,
+    step: sku.value?.frames ? 12 : 1,
+  },
+])
+// Keep the last decoded view visible while dragging. Ignore late responses after
+// switching angles, undoing or removing a layer (including duplicate SKUs).
 watch(
-  () => scene.value.layers.map((l) => l.skuId),
-  (ids) => {
-    for (const id of images.value.keys()) if (!ids.includes(id)) images.value.delete(id)
-    for (const id of ids) {
-      const item = product(id)
-      if (!item || loading.has(id) || images.value.has(id)) continue
-      loading.add(id)
-      load(item.image)
-        .then((image) => {
-          if (scene.value.layers.some((l) => l.skuId === id)) images.value.set(id, image)
-        })
-        .catch(() => toast('家具图片加载失败，请检查网络后重试。'))
-        .finally(() => loading.delete(id))
-    }
+  [() => scene.value.layers.map((l) => [l, viewSrc(l)] as const), reloadViews],
+  ([entries], _, cleanup) => {
+    let cancelled = false
+    viewError.value = false
+    const current = new Set(entries.map(([layer]) => layer))
+    for (const layer of images.value.keys()) if (!current.has(layer)) images.value.delete(layer)
+    const timer = window.setTimeout(() => {
+      const requests = new Map<string, Promise<HTMLImageElement>>()
+      for (const [layer, src] of entries) {
+        if (images.value.get(layer)?.getAttribute('src') === src) continue
+        if (!requests.has(src)) requests.set(src, load(src))
+        requests
+          .get(src)!
+          .then((im) => {
+            if (!cancelled) images.value.set(layer, im)
+          })
+          .catch(() => {
+            if (!cancelled) viewError.value = true
+          })
+      }
+    }, 60)
+    cleanup(() => {
+      cancelled = true
+      window.clearTimeout(timer)
+    })
   },
 )
 function draw() {
@@ -435,7 +478,7 @@ function draw() {
     return
   }
   for (const layer of scene.value.layers) {
-    const image = images.value.get(layer.skuId)
+    const image = images.value.get(layer)
     if (image) drawLayer(g, layer, image)
   }
 }
@@ -476,7 +519,7 @@ function down(e: PointerEvent, kind: string) {
     const { layers } = scene.value
     for (let i = layers.length - 1; i >= 0; i--) {
       const l = layers[i],
-        im = images.value.get(l.skuId)
+        im = images.value.get(l)
       if (!im) continue
       const angle = (l.rotation * Math.PI) / 180,
         x = pt.x - l.x,
@@ -655,8 +698,13 @@ function decide(action: string) {
 }
 function show(name: string) {
   if (document.fullscreenElement) document.exitFullscreen()
+  if (name === 'sku') turntable.value = false
   dialog.value = name
-  if (name === 'versions' || name === 'review') run(history)
+  if (name === 'versions' || name === 'review')
+    run(async () => {
+      await workspace()
+      await history()
+    })
 }
 function edit(t: Task) {
   restore(t)
@@ -731,8 +779,14 @@ const engineName = (key: string) =>
         </button>
         <div class="grow"></div>
         <button @click="show(room ? 'upload' : 'rooms')"><Upload />上传房间图</button>
-        <button @click="submit(true)" :disabled="!sku || busy"><Save />保存草稿</button>
-        <button class="primary" @click="submit()" :disabled="!sku || busy || !!active">
+        <button @click="submit(true)" :disabled="!sku || viewsPending || busy">
+          <Save />保存草稿
+        </button>
+        <button
+          class="primary"
+          @click="submit()"
+          :disabled="!sku || viewsPending || busy || !!active"
+        >
           <LoaderCircle class="spin" v-if="active" /><Sparkles v-else />{{
             active ? '生成中…' : '生成效果图'
           }}
@@ -774,6 +828,7 @@ const engineName = (key: string) =>
               @dragstart="$event.dataTransfer!.setData('text/plain', i.id)"
             >
               <div class="thumb">
+                <strong v-if="i.frames" class="viewTag">360°</strong>
                 <img :src="asset(i.image)" :alt="i.title" draggable="false" /><span
                   v-if="sku?.id === i.id"
                   ><Check
@@ -882,7 +937,7 @@ const engineName = (key: string) =>
                 :aria-pressed="scene.selected === i"
                 @click="selectLayer(i)"
               >
-                <img :src="asset(product(layer.skuId)!.image)" alt="" />
+                <img :src="images.get(layer)?.src || asset(product(layer.skuId)!.image)" alt="" />
                 {{ i + 1 }} · {{ product(layer.skuId)?.title }}
               </button>
             </div>
@@ -897,6 +952,31 @@ const engineName = (key: string) =>
               <ArrowUp />
             </button>
           </div>
+          <div class="angleRow" v-if="sku && p && mode !== 'brush'">
+            <strong
+              :title="sku.frames ? '24 个方向，3 档俯仰' : '基于正面图做透视微调，无法显示背面'"
+              >{{ sku.frames ? '360° 视图' : '单图透视' }}</strong
+            >
+            <label v-for="axis in axes" :key="axis.key">
+              {{ axis.label }}
+              <input
+                type="range"
+                :aria-label="axis.label"
+                :min="-axis.max"
+                :max="axis.max"
+                :step="axis.step"
+                :value="p[axis.key] || 0"
+                @pointerdown="checkpoint"
+                @keydown="checkpoint"
+                @input="p[axis.key] = Number(($event.target as HTMLInputElement).value)"
+              />
+              <output>{{ p[axis.key] || 0 }}°</output>
+            </label>
+            <button v-if="viewError" class="plain" @click="reloadViews++">加载失败，重试</button>
+            <button v-else class="plain" :disabled="!p.yaw && !p.pitch" @click="change('angles')">
+              角度归零
+            </button>
+          </div>
           <div class="inspector" v-if="mode === 'brush' && p">
             <b>涂抹旧家具</b><span class="sub">画笔</span
             ><input type="range" min="1" max="18" v-model.number="brush" />
@@ -905,7 +985,7 @@ const engineName = (key: string) =>
             <button class="primary" @click="mode = 'move'">完成</button>
           </div>
           <div class="inspector" v-else-if="sku && p">
-            <div class="mini"><img :src="asset(sku.image)" /></div>
+            <div class="mini"><img :src="fg?.src || asset(sku.image)" /></div>
             <div class="details">
               <b>{{ sku.title }}</b><small>{{ sku.code }}</small>
               <p>{{ sku.spec }}</p>
@@ -1031,9 +1111,17 @@ const engineName = (key: string) =>
           <option v-for="c in categories.slice(1)" :key="c">{{ c }}</option>
         </datalist>
         <input required name="spec" placeholder="颜色、材质与尺寸" maxlength="100" />
-        <small>透明底 PNG 或纯白底商品图，最大 12 MB</small
-        ><input type="file" required name="file" accept="image/png,image/jpeg" />
         <label class="check"
+          ><input name="turntable" type="checkbox" value="true" v-model="turntable" />导入 360°
+          多视角图集</label
+        >
+        <small v-if="turntable"
+          >8 列 × 9 行透明 PNG，单格 64–352 像素见方。每组从正面向右每 15°
+          一张，依次为默认、低视角、高视角，最大 12 MB。</small
+        >
+        <small v-else>透明底 PNG 或纯白底商品图，最大 12 MB</small
+        ><input type="file" required name="file" accept="image/png,image/jpeg" />
+        <label v-if="!turntable" class="check"
           ><input
             type="checkbox"
             name="cutout"
@@ -1181,7 +1269,9 @@ const engineName = (key: string) =>
       <template v-if="dialog === 'help'">
         <h4>如何试摆</h4>
         <p>
-          选择项目和房间，上传实景照片。从家具库点选或拖入商品，每次新增一件，最多 12
+          选择项目和房间，上传实景照片。带 360°
+          标识的家具可切换侧面、背面及三档俯仰。单张照片只能调整可见面的透视。从家具库点选或拖入商品，每次新增一件，最多
+          12
           件。点画面或下方清单切换家具，箭头可调整前后顺序。拖动蓝框调整位置，拖动四角等比缩放，顶部手柄控制旋转。
         </p>
         <p>

@@ -11,10 +11,14 @@ with sync_playwright() as pw:
     page.goto(f"http://127.0.0.1:{port}/")
     page.locator(".selection").wait_for()
     layers = page.locator(".layers button")
-    assert layers.count() == 3
+    assert layers.count() == 5
     assert layers.nth(2).get_attribute("aria-pressed") == "true"
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    layers.nth(3).tap()
+    assert page.get_by_label("左右转向").get_attribute("max")=="180"
+    assert page.get_by_label("左右转向").get_attribute("value")=="90" or "90°" in page.locator(".angleRow").inner_text()
     layers.first.tap()
+    page.get_by_label("俯仰").fill("8")
     page.locator('[title="旋转 15°"]').tap()
     page.get_by_text("保存草稿", exact=True).tap()
     page.get_by_text("草稿已保存到当前房间").wait_for()

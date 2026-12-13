@@ -13,7 +13,20 @@ record Layer(
     double y,
     double width,
     double rotation,
-    boolean flipX) {
+    boolean flipX,
+    double yaw,
+    double pitch) {
+  Layer(
+      String id,
+      Integer version,
+      double x,
+      double y,
+      double width,
+      double rotation,
+      boolean flipX) {
+    this(id, version, x, y, width, rotation, flipX, 0, 0);
+  }
+
   void validate(int w, int h) {
     check(skuId != null && !skuId.isBlank() && skuId.length() <= 36, "家具编号无效");
     check(
@@ -78,16 +91,11 @@ record Scene(List<Layer> layers, int selected, List<StrokePath> strokes) {
 
   Scene snapshot(Store store, String tenant) {
     var saved = new ArrayList<Layer>();
-    var versions = new HashMap<String, Integer>();
+    var products = new HashMap<String, Map<String, Object>>();
     for (var layer : layers) {
-      int revision =
-          versions.computeIfAbsent(
-              layer.skuId(),
-              id ->
-                  (Integer)
-                      store
-                          .one("select revision from product where id=? and tenant=?", id, tenant)
-                          .get("revision"));
+      var sku = products.computeIfAbsent(layer.skuId(), id -> store.product(tenant, id));
+      int revision = (Integer) sku.get("revision");
+      Angles.validate(Store.multi(sku), layer.yaw(), layer.pitch());
       check(layer.skuVersion() == null || layer.skuVersion() == revision, "家具版本已变化，请重新选择");
       saved.add(
           new Layer(
@@ -97,7 +105,9 @@ record Scene(List<Layer> layers, int selected, List<StrokePath> strokes) {
               layer.y(),
               layer.width(),
               layer.rotation(),
-              layer.flipX()));
+              layer.flipX(),
+              layer.yaw(),
+              layer.pitch()));
     }
     return new Scene(saved, selected, strokes);
   }

@@ -287,15 +287,12 @@ class Worker {
               (String) job.get("sku_id"),
               (Integer) job.get("sku_version"));
       var room = GraphicsEngine.decode(store.bytes(tenant, (String) job.get("photo")));
-      var images = new ArrayList<String>();
+      var products = new ArrayList<Map<String, Object>>();
       for (var layer : p.layers()) {
-        var sku =
-            store.one(
-                "select image from product where id=? and revision=? and tenant=?",
-                layer.skuId(),
-                layer.skuVersion(),
-                tenant);
-        images.add((String) sku.get("image"));
+        var sku = store.product(tenant, layer.skuId());
+        check(sku.get("revision").equals(layer.skuVersion()), "家具版本已变化");
+        Angles.validate(Store.multi(sku), layer.yaw(), layer.pitch());
+        products.add(sku);
       }
       if (ai) {
         var mask = GraphicsEngine.mask(room.getWidth(), room.getHeight(), p);
@@ -309,9 +306,10 @@ class Worker {
                     GraphicsEngine.png(mask));
         GraphicsEngine.repair(room, GraphicsEngine.decode(edited), mask);
       }
-      for (int i = 0; i < images.size(); i++) {
-        var product = GraphicsEngine.decode(store.bytes(tenant, images.get(i)));
-        GraphicsEngine.compose(room, product, p.layers().get(i));
+      for (int i = 0; i < products.size(); i++) {
+        var layer = p.layers().get(i);
+        var product = store.view(tenant, products.get(i), layer.yaw(), layer.pitch());
+        GraphicsEngine.compose(room, product, layer);
       }
       GraphicsEngine.label(room, ai);
       String out =

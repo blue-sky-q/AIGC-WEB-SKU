@@ -7,8 +7,10 @@
     <input name="spec" placeholder="颜色、材质、尺寸" maxlength="100"/>
     <image wx:if="{{file}}" style="width:100%;height:300rpx" src="{{file}}" mode="aspectFit"/>
     <button bindtap="pick">{{file?'重新选择':'从相册选择商品图'}}</button>
-    <view class="row spread" style="margin-top:24rpx">移除纯白背景<switch color="#3168f6" name="cutout"/></view>
-    <view class="hint">优先选择透明底 PNG，最大 12 MB。去白可能误删浅色细节。</view>
+    <view class="row spread" style="margin-top:24rpx">导入 360° 多视角图集<switch color="#3168f6" name="turntable" bindchange="format"/></view>
+    <view class="hint" wx:if="{{turntable}}">8 列 × 9 行透明 PNG，单格 64–352 像素见方。每组从正面向右每 15° 一张，依次为默认、低视角、高视角，最大 12 MB。</view>
+    <view wx:else class="row spread" style="margin-top:24rpx">移除纯白背景<switch color="#3168f6" name="cutout"/></view>
+    <view class="hint" wx:if="{{!turntable}}">优先选择透明底 PNG，最大 12 MB。去白可能误删浅色细节。</view>
   </block>
   <block wx:else>
     <view class="bold">所属项目</view>

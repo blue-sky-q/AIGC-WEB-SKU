@@ -44,6 +44,13 @@
       <button data-op="back" disabled="{{!selected||active}}" bindtap="tool">后移</button>
       <button data-op="front" disabled="{{selected===labels.length-1||active}}" bindtap="tool">前移</button>
     </view>
+    <view wx:if="{{sku && mode==='move'}}" class="angles">
+      <view class="row spread"><text>{{sku.frames?'360° 视图 · 24 个方向':'单图透视 · 仅调整可见面'}}</text>
+        <button bindtap="angle" data-axis="reset" disabled="{{busy||active||(!yaw&&!pitch)}}">角度归零</button>
+      </view>
+      <view class="row">左右转向<slider class="grow" min="{{sku.frames?-180:-45}}" max="{{sku.frames?180:45}}" step="{{sku.frames?15:1}}" value="{{yaw}}" data-axis="yaw" bindchange="angle" disabled="{{busy||!!active}}" block-size="17" activeColor="#3168f6"/><text>{{yaw}}°</text></view>
+      <view class="row">俯仰<slider class="grow" min="{{sku.frames?-12:-30}}" max="{{sku.frames?12:30}}" step="{{sku.frames?12:1}}" value="{{pitch}}" data-axis="pitch" bindchange="angle" disabled="{{busy||!!active}}" block-size="17" activeColor="#3168f6"/><text>{{pitch}}°</text></view>
+    </view>
     <view class="row detail" wx:if="{{mode==='brush'}}">
       <text>画笔</text><slider class="grow" min="1" max="18" value="{{brush}}" activeColor="#3168f6" block-size="16" bindchange="brush"/><button bindtap="tool" data-op="erase">清空蒙版</button>
     </view>
@@ -67,7 +74,7 @@
         <image class="thumb" wx:if="{{item.path}}" src="{{item.path}}" mode="aspectFit"/>
         <view wx:else class="placeholder"></view>
         <view class="cut">{{item.title}}</view>
-        <view class="small">{{item.code}}</view>
+        <view class="small">{{item.code}}{{item.frames?' · 360°':''}}</view>
       </view>
       <view wx:if="{{!tiles.length}}" class="hint">暂无匹配商品</view>
     </scroll-view>

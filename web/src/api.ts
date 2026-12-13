@@ -5,6 +5,7 @@ export type Product = {
   title: string
   spec: string
   image: string
+  frames: number
   category: string
 }
 export type Room = {
@@ -23,6 +24,8 @@ export type Layer = Point & {
   skuVersion?: number
   width: number
   rotation: number
+  yaw?: number
+  pitch?: number
   flipX: boolean
 }
 export type Scene = {
