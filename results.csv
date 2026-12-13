@@ -1,0 +1,9 @@
+﻿项目,输入方式,首帧,尾帧,模型及版本,种子,时长（秒）,清晰度,费用,转向或俯仰,结构,材质,落地,场景,问题时间点,备注
+A1,单图,studio/000.jpg,,,,,,,,,,,,,
+A2,首尾帧,studio/000.jpg,studio/090.jpg,,,,,,,,,,,,
+B,首尾帧,room/000.png,room/090.png,,,,,,,,,,,,
+C,首尾帧,studio/090.jpg,studio/180.jpg,,,,,,,,,,,,
+D,首尾帧,studio/045.jpg,studio/045-high.jpg,,,,,,,,,,,,
+E,首尾帧,studio/180.jpg,studio/270.jpg,,,,,,,,,,,,
+F,首尾帧,studio/270.jpg,studio/000.jpg,,,,,,,,,,,,
+G,首尾帧,room/090.png,room/180.png,,,,,,,,,,,,

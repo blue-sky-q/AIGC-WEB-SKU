@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' file:; media-src blob:; connect-src 'none'"
+    />
+    <title>好房配 · 视频旋转测试</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: #192c3a;
+        background: #f5f7fa;
+        font:
+          16px/1.65 system-ui,
+          "PingFang SC",
+          "Microsoft YaHei",
+          sans-serif;
+      }
+      main,
+      header > div {
+        max-width: 1150px;
+        padding: 0 24px;
+        margin: auto;
+      }
+      header {
+        border-bottom: 1px solid #dde3eb;
+        background: white;
+      }
+      header > div,
+      .line,
+      .row,
+      .actions {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      header > div {
+        height: 66px;
+        font-size: 15px;
+      }
+      header strong {
+        color: #235aca;
+        font-size: 21px;
+      }
+      header small {
+        margin-left: auto;
+      }
+      main {
+        padding-bottom: 54px;
+      }
+      h1 {
+        font-size: clamp(25px, 3vw, 34px);
+        letter-spacing: -0.6px;
+        margin: 0;
+      }
+      h2 {
+        font-size: 20px;
+        margin: 0;
+      }
+      p {
+        margin: 6px 0 15px;
+      }
+      small,
+      .info,
+      p {
+        color: #556579;
+      }
+      .line {
+        justify-content: space-between;
+      }
+      .top {
+        margin: 30px 0 6px;
+      }
+      select,
+      button,
+      a,
+      .pick {
+        font: inherit;
+        font-size: 15px;
+        cursor: pointer;
+        border: 1px solid #c9d3df;
+        background: white;
+        padding: 8px 15px;
+        border-radius: 9px;
+        color: #194692;
+        text-decoration: none;
+        font-weight: 600;
+      }
+      a {
+        font-size: 14px;
+        padding: 4px 11px;
+      }
+      button:hover,
+      a:hover,
+      .pick:hover {
+        border-color: #2059cc;
+        background: #edf3ff;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      button.primary,
+      .pick {
+        background: #1f55c9;
+        border-color: #1f55c9;
+        color: white;
+      }
+      button.primary:hover,
+      .pick:hover {
+        background: #1645ac;
+      }
+      select {
+        color: #183151;
+        max-width: 100%;
+      }
+      #refs,
+      .pair {
+        display: grid;
+        gap: 16px;
+        grid-template-columns: repeat(3, 1fr);
+      }
+      figure,
+      section {
+        border-radius: 14px;
+        background: #fff;
+        overflow: hidden;
+        border: 1px solid #dde3eb;
+        margin: 0;
+      }
+      img,
+      video {
+        display: block;
+        object-fit: contain;
+        width: 100%;
+        background: #eeedeb;
+        aspect-ratio: 1;
+      }
+      .room img,
+      .room video {
+        aspect-ratio: 3/2;
+      }
+      figcaption {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 5px;
+        padding: 12px 15px;
+        font-weight: 600;
+      }
+      figcaption small {
+        font-size: 13px;
+        font-weight: 400;
+        display: block;
+      }
+      section {
+        padding: 20px 24px;
+        margin-top: 18px;
+      }
+      textarea {
+        display: block;
+        width: 100%;
+        color: inherit;
+        font: inherit;
+        line-height: 1.8;
+        margin: 12px 0;
+        padding: 12px 15px 14px;
+        border: 1px solid #dce3ec;
+        background: #f7f9fc;
+        resize: vertical;
+        border-radius: 9px;
+      }
+      summary {
+        cursor: pointer;
+        font-weight: 550;
+        color: #2356a0;
+      }
+      details p {
+        margin-bottom: 0;
+      }
+      .pair {
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        margin: 15px 0;
+      }
+      .pair figure {
+        position: relative;
+        background: #f6f8fb;
+      }
+      .pair figcaption {
+        font-size: 14px;
+        padding: 7px 12px;
+      }
+      video {
+        background: #152535;
+        max-height: 460px;
+      }
+      .pair img {
+        max-height: 460px;
+      }
+      .actions {
+        gap: 7px;
+      }
+      #status {
+        font-size: 14px;
+        margin-left: auto;
+      }
+      #check {
+        display: flex;
+        gap: 8px 20px;
+        flex-wrap: wrap;
+        margin-top: 16px;
+      }
+      #check label {
+        cursor: pointer;
+      }
+      input[type="checkbox"] {
+        accent-color: #1f55c9;
+        width: 17px;
+        height: 17px;
+        margin: 0 6px 0 0;
+        vertical-align: -2px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .muted {
+        color: #617185;
+        font-size: 14px;
+      }
+      @media (max-width: 730px) {
+        main,
+        header > div {
+          padding: 0 13px;
+        }
+        main {
+          padding-bottom: 36px;
+        }
+        header > div {
+          gap: 8px;
+          height: 56px;
+        }
+        header strong {
+          font-size: 18px;
+        }
+        header small {
+          font-size: 12px;
+        }
+        .top {
+          margin-top: 19px;
+          gap: 8px;
+        }
+        select {
+          width: 100%;
+        }
+        #refs {
+          gap: 6px;
+        }
+        figcaption {
+          display: block;
+          font-size: 14px;
+          padding: 7px 5px;
+          text-align: center;
+        }
+        figcaption small {
+          font-size: 12px;
+        }
+        a {
+          margin-top: 6px;
+          display: block;
+          padding: 4px 3px;
+        }
+        section {
+          padding: 14px;
+        }
+        .pair {
+          gap: 6px;
+        }
+        .pair figcaption {
+          padding: 6px;
+          font-size: 13px;
+        }
+        h2 {
+          font-size: 18px;
+        }
+        .actions button {
+          padding: 6px 9px;
+        }
+        .line {
+          gap: 9px;
+        }
+        textarea {
+          font-size: 15px;
+        }
+        p {
+          font-size: 14px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <strong>好房配</strong> 视频旋转测试 <small>CHR-360 · 离线版</small>
+      </div>
+    </header>
+    <main>
+      <div class="line top">
+        <h1 id="heading">扶手椅转向测试</h1>
+        <select aria-label="切换测试场景" id="mode"></select>
+      </div>
+      <p id="hint"></p>
+      <div id="refs"></div>
+      <section>
+        <div class="line">
+          <h2>图生视频提示词</h2>
+          <button class="primary" id="copy">复制提示词</button>
+        </div>
+        <textarea
+          id="prompt"
+          readonly
+          aria-label="视频模型提示词"
+          rows="4"
+        ></textarea>
+        <details id="negative">
+          <summary>可选负面提示词</summary>
+          <p id="avoid"></p>
+        </details>
+      </section>
+      <section>
+        <div class="line">
+          <h2>对照生成结果</h2>
+          <button class="pick" id="pick">选择本地视频</button>
+          <input type="file" id="file" hidden accept="video/*" />
+        </div>
+        <p id="fileLabel" role="status">
+          选择生成好的视频，与对应参考图并排核对。视频只在本机播放，页面不会上传文件。
+        </p>
+        <div id="review" hidden>
+          <div class="pair">
+            <figure>
+              <figcaption id="refName">参考图</figcaption>
+              <img id="still" alt="当前位置对应的角度参考" />
+            </figure>
+            <figure>
+              <figcaption>模型输出</figcaption>
+              <video
+                id="clip"
+                controls
+                muted
+                playsinline
+                preload="metadata"
+              ></video>
+            </figure>
+          </div>
+          <div class="actions" id="seek">
+            <span class="muted">暂停至</span><span id="status"></span>
+          </div>
+          <p class="muted" id="guide"></p>
+          <div id="check"></div>
+          <div class="line" style="margin-top: 15px">
+            <strong id="score"></strong><button id="reset">清空勾选</button>
+          </div>
+        </div>
+      </section>
+      <p class="muted" style="margin-top: 15px">
+        图片来自好房配示例模型。测试时保留原图比例，关闭运镜预设。选择首尾帧模式时将两张原图分别放入对应位置。完整说明见
+        README.md。
+      </p>
+    </main>
+    <script>
+      const prompts = [
+        "固定机位，一镜到底。浅灰棚拍背景中只有一把肉桂橙色软垫、胡桃木框架的扶手椅。整把椅子绕穿过座面中心的竖直轴原地匀速转动 90 度。开始正对镜头，坐垫前沿逐渐朝画面右方转去，中途看见约 45 度的斜侧面，最后靠背在画面左侧、坐垫前沿朝右，停在完整侧面。四条椅腿随木架一起转动，脚尖始终接触地面。两根木扶手随视角自然遮挡，厚度、材质和连接位置保持一致。全程完整展示椅子，背景和光源固定，接触阴影随椅脚移动。",
+        "锁定客厅机位、焦距和曝光，一镜到底。只让画面左前方的橙色木扶手椅转动。以座面中心正下方的地毯位置为轴心，整椅匀速向画面右方转过 90 度，从正面到右向侧面。椅脚始终贴住地毯，扶手、坐垫和木架作为刚性整体同步转动，允许椅脚附近接触阴影自然变化。奶白色沙发和靠垫、圆木茶几、墙上挂画、地毯纹理、植物、窗帘、窗框及阳光斑纹全程静止。保留所有物体的原有比例和前后遮挡关系。",
+        "固定棚拍机位，镜头高度和焦距不变。从坐面朝画面右侧的侧视图开始，座椅前沿逐步转向远离相机的方向。整把椅子绕自身竖直中轴匀速转动 90 度，先露出后侧木框，最后椅背正对相机。保留背后的两根竖向木支撑与两道横向木条，软垫与木架连接稳固，四脚贴地。全程保持相同颜色、尺寸、光源和构图。",
+        "椅子完全静止，始终保持向画面右方偏转 45 度。相机以座椅中心为注视点，沿竖直圆弧平滑升高，视线从轻微俯视变为较高俯视。水平朝向、拍摄距离及焦距保持一致，坐面上表面逐渐露出更多。全程完整保留椅脚、扶手和椅背，接触点固定，木架没有形变。",
+        "镜头环绕，推拉变焦，画面内平面旋转，纸片翻转，淡入淡出，椅子滑移，悬空，扶手融合，椅脚增减，软垫融化，木纹闪烁，背景漂移，新增转盘，人物，文字，水印",
+        "固定摄影机与棚拍灯光，单镜头。开始椅背正对镜头，肉桂色软垫扶手椅围绕座面中心竖直轴原地匀速旋转 90 度。椅背逐渐朝画面右侧转去，靠背后两道横木被近侧扶手自然遮住。结束时椅背在画面右侧，坐垫前沿朝画面左方。木架和坐垫整体转动，连接点不变，椅脚始终接触地面，阴影自然变化。",
+        "固定摄影机与棚拍灯光，单镜头。开始坐垫前沿朝画面左方，椅背在画面右侧。整把橙色木扶手椅围绕穿过座面中心的竖直轴原地匀速转过 90 度，坐垫前沿逐渐转向镜头，最后正对镜头、两侧扶手对称。保持同一木架、软垫和四条腿，椅脚贴地。椅子完整可见，画面取景不变。",
+        "固定客厅机位和曝光。画面左前方的橙色木扶手椅从坐面朝右的侧面开始，向远离镜头的方向绕自身中心竖轴匀速旋转 90 度。逐渐露出后侧木架，结束时椅背正对镜头，后侧两道横木和两根竖向支撑清晰。保持椅脚贴地，木架结构不变。米白沙发、抱枕、茶几、窗框、墙上挂画、地毯和日照保持静止。",
+      ];
+      const modes = [
+        ["A · 正面转右侧", "单品转向 90°", ["000", "045", "090"], 0],
+        ["B · 客厅多件试摆", "只转动左前方的椅子", ["000", "045", "090"], 1],
+        ["C · 右侧转背面", "检查背部木框", ["090", "135", "180"], 2],
+        ["D · 相机俯视", "固定椅子，提高视角", ["045", "045-high"], 3],
+        ["E · 背面转左侧", "背面转向左侧", ["180", "225", "270"], 5],
+        ["F · 左侧转正面", "转回正面", ["270", "315", "000"], 6],
+        ["G · 客厅侧面转背面", "客厅中的背面结构", ["090", "135", "180"], 7],
+      ];
+      const el = (id) => document.getElementById(id),
+        clip = el("clip"),
+        picker = el("mode");
+      let urls = [],
+        objectURL = "",
+        currentFile = "";
+      for (const item of modes) picker.add(new Option(item[0]));
+      function score() {
+        el("score").textContent =
+          "已确认 " +
+          document.querySelectorAll("#check input:checked").length +
+          " / 5 项";
+      }
+      function clearScore() {
+        document
+          .querySelectorAll("#check input")
+          .forEach((c) => (c.checked = false));
+        score();
+      }
+      function showRef(t) {
+        const i = Math.round(t * (urls.length - 1));
+        if (el("still").getAttribute("src") !== urls[i])
+          el("still").src = urls[i];
+        el("refName").textContent = [
+          "首帧参考",
+          urls.length === 3 ? "中点参考" : "尾帧参考",
+          "尾帧参考",
+        ][i];
+        el("status").textContent = clip.currentTime.toFixed(2) + " 秒";
+      }
+      function seek(t) {
+        if (!Number.isFinite(clip.duration)) return;
+        clip.pause();
+        clip.currentTime =
+          t === 1 ? Math.max(0, clip.duration - 0.04) : clip.duration * t;
+        showRef(t);
+      }
+      function refresh() {
+        const [, title, files, id] = modes[picker.selectedIndex];
+        const room = id === 1 || id === 7;
+        document.body.classList.toggle("room", room);
+        el("heading").textContent = title;
+        el("hint").textContent =
+          (room ? "3:2 · 客厅" : "1:1 · 棚拍") +
+          " · 建议 5 秒。" +
+          (id === 3
+            ? "选首尾帧模式，首帧俯角 12°，尾帧俯角 30°。"
+            : "先用首帧和尾帧生成，中点图留作对照。单图模式只上传首帧。");
+        el("refs").style.gridTemplateColumns =
+          "repeat(" + files.length + ", minmax(0,1fr))";
+        urls = files.map((n) =>
+          room ? "room/" + n + ".png" : "studio/" + n + ".jpg",
+        );
+        el("refs").replaceChildren();
+        urls.forEach((path, i) => {
+          const title =
+            i === 0 ? "首帧" : i === urls.length - 1 ? "尾帧" : "中点参考";
+          const label =
+            id === 3 ? (i ? "俯角 30°" : "俯角 12°") : Number(files[i]) + "°";
+          const figure = document.createElement("figure");
+          figure.innerHTML =
+            '<img src="' +
+            path +
+            '" alt="' +
+            title +
+            " " +
+            label +
+            '"><figcaption><div>' +
+            title +
+            "<small>" +
+            label +
+            '</small></div><a href="' +
+            path +
+            '" target="_blank" rel="noopener">查看原图</a></figcaption>';
+          el("refs").append(figure);
+        });
+        el("prompt").value = prompts[id];
+        el("prompt").rows = innerWidth < 730 ? 7 : 4;
+        el("negative").hidden = id === 3;
+        el("avoid").textContent = prompts[4];
+        el("guide").textContent =
+          id === 3
+            ? "留意相机升高时，座面上表面是否逐渐露出，椅脚是否固定。"
+            : "播放时自动显示最近的参考图。中点检查遮挡和连接，四分之一处检查是否出现融合或跳变。";
+        el("check").replaceChildren();
+        for (const item of [
+          id === 3 ? "俯视正确" : "转向正确",
+          "结构连续",
+          "材质稳定",
+          "椅脚贴地",
+          room ? "其他家具静止" : id === 3 ? "无水平环绕" : "背景稳定",
+        ]) {
+          const label = document.createElement("label"),
+            box = document.createElement("input");
+          box.type = "checkbox";
+          box.onchange = score;
+          label.append(box, item);
+          el("check").append(label);
+        }
+        el("copy").textContent = "复制提示词";
+        score();
+        showRef(0);
+        if (clip.src) seek(0);
+      }
+      picker.onchange = refresh;
+      el("copy").onclick = async () => {
+        const box = el("prompt");
+        try {
+          await navigator.clipboard.writeText(box.value);
+          el("copy").textContent = "已复制";
+        } catch {
+          box.focus();
+          box.select();
+          el("copy").textContent = document.execCommand("copy")
+            ? "已复制"
+            : "请手动复制所选文字";
+        }
+      };
+      for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+        const b = document.createElement("button");
+        b.textContent = t * 100 + "%";
+        b.onclick = () => seek(t);
+        el("seek").insertBefore(b, el("status"));
+      }
+      el("reset").onclick = clearScore;
+      el("pick").onclick = () => el("file").click();
+      el("file").onchange = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        clip.pause();
+        if (objectURL) URL.revokeObjectURL(objectURL);
+        currentFile = file.name;
+        objectURL = URL.createObjectURL(file);
+        clip.src = objectURL;
+        e.target.value = "";
+        el("fileLabel").textContent = "正在读取本地视频…";
+        clearScore();
+      };
+      clip.onloadedmetadata = () => {
+        el("fileLabel").textContent =
+          currentFile + " · " + clip.duration.toFixed(2) + " 秒";
+        el("review").hidden = false;
+        seek(0.5);
+      };
+      clip.onerror = () => {
+        el("review").hidden = true;
+        el("fileLabel").textContent =
+          "浏览器无法播放该文件，请尝试 MP4（H.264）或 WebM。";
+      };
+      clip.ontimeupdate = () => {
+        if (clip.duration) showRef(clip.currentTime / clip.duration);
+      };
+      refresh();
+    </script>
+  </body>
+</html>
