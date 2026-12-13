@@ -1,0 +1,8 @@
+target/
+web/node_modules/
+src/main/resources/static/
+data/
+.env
+*.log
+failure.png
+result.png
