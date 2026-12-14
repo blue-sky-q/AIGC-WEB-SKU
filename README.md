@@ -1,5 +1,7 @@
 # 好房配 · ComfyUI 本机效果图测试
 
+**交给本地 Codex 执行**　打开 [本机效果图测试任务](CODEX_LOCAL_TEST.md)，复制开头的任务指令即可。
+
 用已安装的 ComfyUI 和你自己的图像编辑工作流，将设计师粗摆的三件 SKU 重新渲染为一张自然的客厅照片。测试包只使用 Python 3.9+ 标准库，无需部署工作台。未附模型权重，也不假定「H3」代表某个特定节点。
 
 [下载测试包](https://github.com/blue-sky-q/AIGC-WEB-SKU/archive/refs/heads/comfyui-sku-test.zip) 后先完整解压。
